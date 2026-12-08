@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.2.1
+
+### Fixed
+- **`env.ts` for TypeScript no longer breaks JSON responses.** Masking now runs only inside string values of a JSON body, skips values shorter than 8 characters and plain numbers or `true`/`false`, and leaves a response alone when it sets the header `x-penv-mask: off`. Before, a value such as `true` could be masked inside the JSON itself and turn a valid body into invalid JSON.
+
 ## 1.2.0
 
 ### Added
