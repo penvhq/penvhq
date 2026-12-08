@@ -30,7 +30,7 @@ const inlined = (literal: () => string | undefined, name: string): string | unde
 };
 
 // Masks this app's secret values in console output and Response bodies, in any server runtime.
-// Off with [targets.ts.options] mask = false.
+// Off with [targets.ts.options] mask = false, or per response with the header x-penv-mask: off.
 (() => {
   const g = globalThis as { window?: unknown; __penvMask?: boolean; Response?: typeof Response };
   if (g.window !== undefined || g.__penvMask) return;
@@ -44,7 +44,7 @@ const inlined = (literal: () => string | undefined, name: string): string | unde
       read("DEBUG_TRACING"),
       read("SUPPORT_NOTE"),
       read("NEXT_PUBLIC_CHECKOUT_TOKEN"),
-    ].filter((v): v is string => typeof v === "string" && v.length >= 4);
+    ].filter((v): v is string => typeof v === "string" && v.length >= 8 && !/^(\d+|true|false)$/i.test(v));
   } catch {
     return;
   }
@@ -58,12 +58,23 @@ const inlined = (literal: () => string | undefined, name: string): string | unde
     }
   };
   const forms = [...new Set(values.flatMap((v) => [v, encodeURIComponent(v), b64(v), JSON.stringify(v).slice(1, -1)]))]
-    .filter((f) => f.length >= 4)
+    .filter((f) => f.length >= 8)
     .sort((a, b) => b.length - a.length);
   const mask = (text: string) => {
     let out = text;
     for (const f of forms) if (out.includes(f)) out = out.split(f).join(f.slice(0, 2) + "*".repeat(f.length - 2));
     return out;
+  };
+  const maskJson = (v: unknown): unknown =>
+    typeof v === "string" ? mask(v) : Array.isArray(v) ? v.map(maskJson) : v && typeof v === "object"
+      ? Object.fromEntries(Object.entries(v).map(([k, x]) => [k, maskJson(x)])) : v;
+  // A JSON body is masked inside its string values, so it stays valid JSON.
+  const maskBody = (text: string) => {
+    try {
+      return JSON.stringify(maskJson(JSON.parse(text)));
+    } catch {
+      return mask(text);
+    }
   };
   const maskArg = (a: unknown): unknown => {
     if (typeof a === "string") return mask(a);
@@ -106,7 +117,10 @@ const inlined = (literal: () => string | undefined, name: string): string | unde
     type Init = ConstructorParameters<typeof Response>[1];
     class Masked extends Original {
       constructor(body?: Body, init?: Init) {
-        super(typeof body === "string" ? mask(body) : body, init);
+        const headers = new Headers(init?.headers);
+        const exempt = headers.get("x-penv-mask") === "off";
+        headers.delete("x-penv-mask");
+        super(typeof body === "string" && !exempt ? maskBody(body) : body, init ? { ...init, headers } : init);
       }
       static override json(data: unknown, init?: Init) {
         const headers = new Headers(init?.headers);
