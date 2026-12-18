@@ -100,7 +100,7 @@ const read = (name: string): string | undefined => {
         const headers = new Headers(init?.headers);
         const exempt = headers.get("x-penv-mask") === "off";
         headers.delete("x-penv-mask");
-        super(typeof body === "string" && !exempt ? maskBody(body) : body, init ? { ...init, headers } : init);
+        super(typeof body === "string" && !exempt ? maskBody(body) : body, init ? { status: init.status, statusText: init.statusText, headers } : init);
       }
       static override json(data: unknown, init?: Init) {
         const headers = new Headers(init?.headers);

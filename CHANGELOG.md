@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+### Fixed
+- **`env.ts` for TypeScript no longer turns API errors into HTTP 200.** The masked `Response` kept `status` and `statusText` only when `init` was a plain object, so `new Response(res.body, res)` (as Next.js does) lost them.
+
 ## 1.2.1
 
 ### Fixed
