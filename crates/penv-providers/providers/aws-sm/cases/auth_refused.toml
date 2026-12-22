@@ -1,0 +1,9 @@
+source = "https://docs.aws.amazon.com/secretsmanager/latest/apireference/CommonErrors.html"
+
+[[exchange]]
+request = "POST /"
+status = 403
+response = '{"__type": "InvalidClientTokenId"}'
+
+[expect]
+outcome = "auth"

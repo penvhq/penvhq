@@ -1,0 +1,30 @@
+source = "https://www.1password.dev/connect/api-reference/get-vault-item-by-id"
+
+[[exchange]]
+request = 'GET /v1/vaults?filter=name eq "acme"'
+headers = { authorization = "Bearer {{ fake.token }}" }
+status = 200
+response = '''
+[{"id": "ytrfte14kw1uex5txaore1emkz", "name": "acme"}]'''
+
+[[exchange]]
+request = 'GET /v1/vaults/ytrfte14kw1uex5txaore1emkz/items?filter=title eq "api/production"'
+headers = { authorization = "Bearer {{ fake.token }}" }
+status = 200
+response = '''
+[{"id": "2fcbqwe9ndg175zg2dzwftvkpa", "title": "api/production", "vault": {"id": "ytrfte14kw1uex5txaore1emkz"}}]'''
+
+[[exchange]]
+request = 'GET /v1/vaults/ytrfte14kw1uex5txaore1emkz/items/2fcbqwe9ndg175zg2dzwftvkpa'
+headers = { authorization = "Bearer {{ fake.token }}" }
+status = 200
+response = '''
+{"id": "2fcbqwe9ndg175zg2dzwftvkpa", "title": "api/production", "fields": [
+  {"id": "f1", "type": "CONCEALED", "label": "DATABASE_URL", "value": "{{ fake.DATABASE_URL }}"},
+  {"id": "f2", "type": "CONCEALED", "label": "Recovery Key", "value": "{{ decoy.RECOVERY }}"},
+  {"id": "f3", "type": "STRING", "label": "UNFILLED"}
+]}'''
+
+[expect]
+values = ["DATABASE_URL"]
+unset = ["UNFILLED"]

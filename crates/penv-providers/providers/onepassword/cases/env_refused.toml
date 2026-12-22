@@ -1,0 +1,22 @@
+source = "https://www.1password.dev/connect/api-reference/get-vault-item-by-id"
+
+[[exchange]]
+request = 'GET /v1/vaults?filter=name eq "acme"'
+status = 200
+response = '''
+[{"id": "ytrfte14kw1uex5txaore1emkz", "name": "acme"}]'''
+
+[[exchange]]
+request = 'GET /v1/vaults/ytrfte14kw1uex5txaore1emkz/items?filter=title eq "api/production"'
+status = 200
+response = '''
+[{"id": "2fcbqwe9ndg175zg2dzwftvkpa", "title": "api/production", "vault": {"id": "ytrfte14kw1uex5txaore1emkz"}}]'''
+
+[[exchange]]
+request = 'GET /v1/vaults/ytrfte14kw1uex5txaore1emkz/items/2fcbqwe9ndg175zg2dzwftvkpa'
+status = 403
+response = '''
+{"status": 403, "message": "vault ytrfte14kw1uex5txaore1emkz is not in scope"}'''
+
+[expect]
+outcome = "denied"

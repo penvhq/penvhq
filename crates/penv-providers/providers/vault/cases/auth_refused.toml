@@ -1,0 +1,13 @@
+# Vault answers 403 for a bad token too, so nothing tells the two apart.
+source = "https://developer.hashicorp.com/vault/api-docs"
+
+[address]
+org = "secret"
+
+[[exchange]]
+request = "GET /v1/secret/data/api/production"
+status = 403
+response = '{"errors": ["permission denied"]}'
+
+[expect]
+outcome = "denied"

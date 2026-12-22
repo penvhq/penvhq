@@ -1,0 +1,15 @@
+source = "https://docs.aws.amazon.com/secretsmanager/latest/apireference/API_BatchGetSecretValue.html"
+
+[[exchange]]
+request = "POST /"
+headers = { content-type = "application/x-amz-json-1.1", x-amz-target = "secretsmanager.BatchGetSecretValue" }
+body = '{"MaxResults": 20, "Filters": [{"Key": "name", "Values": ["acme/api/production"]}]}'
+status = 200
+response = '''
+{"Errors": [], "SecretValues": [
+  {"ARN": "arn:aws:secretsmanager:us-west-2:123456789012:secret:x-a1b2c3", "CreatedDate": 1.700591229801E9, "Name": "acme/api/production", "SecretString": "{\"USERNAME\": \"{{ fake.USERNAME | json }}\", \"PASSWORD\": \"{{ fake.PASSWORD | json }}\", \"PORT\": null}", "VersionStages": ["AWSCURRENT"]}
+]}'''
+
+[expect]
+values = ["USERNAME", "PASSWORD"]
+unset = ["PORT"]

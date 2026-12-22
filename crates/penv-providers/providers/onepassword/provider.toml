@@ -1,0 +1,24 @@
+slug = "onepassword"
+name = "1Password Connect"
+url = "{{ host }}"
+headers = { Authorization = "Bearer {{ token }}" }
+
+[credential.token]
+env = "OP_CONNECT_TOKEN"
+
+[setting.host]
+env = "OP_CONNECT_HOST"
+
+[[read]]  # org = vault name
+request = 'GET /v1/vaults?filter=name eq "{{ org }}"'
+capture = { vault = "/*/id" }  # exactly one match, or the read fails
+
+[[read]]  # item title = project/environment
+request = 'GET /v1/vaults/{{ vault }}/items?filter=title eq "{{ project }}/{{ environment }}"'
+capture = { item = "/*/id" }
+
+[[read]]
+request = "GET /v1/vaults/{{ vault }}/items/{{ item }}"
+keys = "/fields/*"
+name = "/label"
+value = "/value"

@@ -1,0 +1,9 @@
+source = "assumed"
+
+[[exchange]]
+request = "POST /"
+status = 400
+response = '{"__type": "ExpiredTokenException", "message": "fake"}'
+
+[expect]
+outcome = "auth"

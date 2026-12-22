@@ -1,0 +1,9 @@
+source = "https://docs.aws.amazon.com/secretsmanager/latest/apireference/CommonErrors.html"
+
+[[exchange]]
+request = "POST /"
+status = 400
+response = '{"__type": "AccessDeniedException"}'
+
+[expect]
+outcome = "denied"

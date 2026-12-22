@@ -1,0 +1,9 @@
+source = "assumed"
+
+[[exchange]]
+request = "POST /"
+status = 400
+response = '{"__type": "com.amazon.coral.service#UnrecognizedClientException", "message": "fake"}'
+
+[expect]
+outcome = "auth"

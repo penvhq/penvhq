@@ -1,0 +1,43 @@
+slug = "aws-sm"
+name = "AWS Secrets Manager"
+url = "https://secretsmanager.{{ region }}.amazonaws.com"
+headers = { Content-Type = "application/x-amz-json-1.1", X-Amz-Target = "secretsmanager.BatchGetSecretValue" }
+sign = { scheme = "aws-sigv4", service = "secretsmanager" }
+
+[credential.access_key_id]
+env = "AWS_ACCESS_KEY_ID"
+
+[credential.secret_access_key]
+env = "AWS_SECRET_ACCESS_KEY"
+
+[credential.session_token]
+env = "AWS_SESSION_TOKEN"
+optional = true
+
+[setting.region]
+env = "AWS_REGION"
+
+[[read]]
+request = "POST /"
+body = { MaxResults = 20, Filters = [{ Key = "name", Values = ["{{ org }}/{{ project }}/{{ environment }}"] }] }
+next = "/NextToken"  # copied into the next body until absent
+partial = "/Errors/*/ErrorCode"  # a 200 that failed for some secrets fails the read
+keys = "/SecretValues/*"
+name = "/Name"
+value = "/SecretString"
+prefix = "{{ org }}/{{ project }}/{{ environment }}/"  # .../DATABASE_URL: one key
+blob = "{{ org }}/{{ project }}/{{ environment }}"  # a JSON object of keys
+
+[errors]
+code = "/__type"
+AccessDeniedException = "denied"
+DecryptionFailure = "denied"
+ExpiredTokenException = "auth"
+IncompleteSignature = "auth"
+InvalidClientTokenId = "auth"
+InvalidSignatureException = "auth"
+NotAuthorized = "denied"
+RequestExpired = "auth"
+ResourceNotFoundException = "not_found"
+ThrottlingException = "rate_limited"
+UnrecognizedClientException = "auth"

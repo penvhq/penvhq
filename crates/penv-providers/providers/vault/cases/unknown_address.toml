@@ -1,0 +1,12 @@
+source = "https://developer.hashicorp.com/vault/api-docs"
+
+[address]
+org = "secret"
+
+[[exchange]]
+request = "GET /v1/secret/data/api/production"
+status = 404
+response = '{"errors": []}'
+
+[expect]
+outcome = "not_found"

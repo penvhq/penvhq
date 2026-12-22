@@ -1,0 +1,18 @@
+slug = "vault"
+name = "HashiCorp Vault"
+url = "{{ addr }}"
+headers = { X-Vault-Token = "{{ token }}", X-Vault-Namespace = "{{ namespace }}" }
+
+[credential.token]
+env = "VAULT_TOKEN"
+
+[setting.addr]
+env = "VAULT_ADDR"
+
+[setting.namespace]
+env = "VAULT_NAMESPACE"
+optional = true
+
+[[read]]  # org = KV v2 mount
+request = "GET /v1/{{ org }}/data/{{ project }}/{{ environment }}"
+keys = "/data/data/*"
