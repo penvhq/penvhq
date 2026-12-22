@@ -1,0 +1,12 @@
+source = "assumed"
+
+[address]
+org = "acme"
+
+[[exchange]]
+request = "GET /secret-manager/v1beta1/regions/{{ fake.region }}/secrets-by-path/versions/latest_enabled/access?project_id=acme&secret_path=/api&secret_name=production"
+status = 403
+response = '{"type": "permissions_denied", "message": "fake"}'
+
+[expect]
+outcome = "denied"

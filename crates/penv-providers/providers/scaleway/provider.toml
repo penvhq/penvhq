@@ -1,0 +1,17 @@
+slug = "scaleway"
+name = "Scaleway Secret Manager"
+url = "https://api.scaleway.com"
+headers = { X-Auth-Token = "{{ secret_key }}" }
+
+[credential.secret_key]
+env = "SCW_SECRET_KEY"
+
+[setting.region]
+env = "SCW_DEFAULT_REGION"
+
+[[read]]  # org = Scaleway project id; the secret "environment" in the folder /project holds every key as JSON
+request = "GET /secret-manager/v1beta1/regions/{{ region }}/secrets-by-path/versions/latest_enabled/access?project_id={{ org }}&secret_path=/{{ project }}&secret_name={{ environment }}"
+keys = "/*"
+blob = "data"
+decode = "base64"
+next = "none"
