@@ -1,0 +1,25 @@
+source = "https://docs.cloud.google.com/secret-manager/docs/reference/rest/v1/projects.secrets.versions/access"
+
+[[exchange]]
+request = "GET /v1/projects/api/secrets"
+headers = { authorization = "Bearer {{ fake.token }}" }
+status = 200
+response = '''
+{"secrets": [{"name": "projects/item-1/secrets/production_DATABASE_URL"}, {"name": "projects/item-1/secrets/staging_DATABASE_URL"}, {"name": "projects/item-1/secrets/production_API_KEY"}], "totalSize": 3}'''
+
+[[exchange]]
+request = "GET /v1/projects/api/secrets/production_DATABASE_URL/versions/latest:access"
+headers = { authorization = "Bearer {{ fake.token }}" }
+status = 200
+response = '''
+{"name": "projects/item-1/secrets/production_DATABASE_URL/versions/1", "payload": {"data": "{{ fake.DATABASE_URL | base64 }}", "dataCrc32c": "{{ decoy.DATABASE_URL }}"}}'''
+
+[[exchange]]
+request = "GET /v1/projects/api/secrets/production_API_KEY/versions/latest:access"
+headers = { authorization = "Bearer {{ fake.token }}" }
+status = 200
+response = '''
+{"name": "projects/item-1/secrets/production_API_KEY/versions/1", "payload": {"data": "{{ fake.API_KEY | base64 }}", "dataCrc32c": "{{ decoy.API_KEY }}"}}'''
+
+[expect]
+values = ["DATABASE_URL", "API_KEY"]

@@ -1,0 +1,10 @@
+source = "https://docs.cloud.google.com/secret-manager/docs/reference/rest/v1/projects.secrets/list"
+
+[[exchange]]
+request = "GET /v1/projects/api/secrets"
+status = 200
+response = '''
+{"secrets": [{"name": "projects/item-1/secrets/staging_DATABASE_URL"}], "totalSize": 1}'''
+
+[expect]
+outcome = "not_found"

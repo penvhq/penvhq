@@ -1,0 +1,24 @@
+slug = "gcp-secret-manager"
+name = "Google Secret Manager"
+url = "https://secretmanager.googleapis.com"
+headers = { Authorization = "Bearer {{ token }}" }
+
+[credential.token]
+env = "GOOGLE_OAUTH_ACCESS_TOKEN"
+
+[[read]]
+request = "GET /v1/projects/{{ project }}/secrets"
+each = "/secrets/*"
+item = "/name"
+after = "/secrets/"
+next = { token = "/nextPageToken", query = "pageToken" }
+
+[[read]]
+request = "GET /v1/projects/{{ project }}/secrets/{{ item }}/versions/latest:access"
+value = "/payload/data"
+decode = "base64"
+prefix = "{{ environment }}_"
+
+[errors]
+code = "/error/status"
+FAILED_PRECONDITION = "not_found"

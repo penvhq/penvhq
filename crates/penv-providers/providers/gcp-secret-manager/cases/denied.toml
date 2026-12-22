@@ -1,0 +1,9 @@
+source = "assumed"
+
+[[exchange]]
+request = "GET /v1/projects/api/secrets"
+status = 403
+response = '{"error": {"code": 403, "message": "request failed", "status": "PERMISSION_DENIED"}}'
+
+[expect]
+outcome = "denied"

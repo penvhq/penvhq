@@ -1,0 +1,15 @@
+source = "assumed"
+
+[[exchange]]
+request = "GET /v1/projects/api/secrets"
+status = 200
+response = '''
+{"secrets": [{"name": "projects/item-1/secrets/production_API_KEY"}]}'''
+
+[[exchange]]
+request = "GET /v1/projects/api/secrets/production_API_KEY/versions/latest:access"
+status = 400
+response = '{"error": {"code": 400, "message": "request failed", "status": "FAILED_PRECONDITION"}}'
+
+[expect]
+outcome = "not_found"

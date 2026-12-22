@@ -1,0 +1,32 @@
+source = "https://docs.cloud.google.com/secret-manager/docs/reference/rest/v1/projects.secrets/list"
+
+[[exchange]]
+request = "GET /v1/projects/api/secrets"
+headers = { authorization = "Bearer {{ fake.token }}" }
+status = 200
+response = '''
+{"secrets": [{"name": "projects/item-1/secrets/production_DATABASE_URL"}], "nextPageToken": "item-2"}'''
+
+[[exchange]]
+request = "GET /v1/projects/api/secrets?pageToken=item-2"
+headers = { authorization = "Bearer {{ fake.token }}" }
+status = 200
+response = '''
+{"secrets": [{"name": "projects/item-1/secrets/production_API_KEY"}]}'''
+
+[[exchange]]
+request = "GET /v1/projects/api/secrets/production_DATABASE_URL/versions/latest:access"
+headers = { authorization = "Bearer {{ fake.token }}" }
+status = 200
+response = '''
+{"name": "projects/item-1/secrets/production_DATABASE_URL/versions/1", "payload": {"data": "{{ fake.DATABASE_URL | base64 }}", "dataCrc32c": "{{ decoy.DATABASE_URL }}"}}'''
+
+[[exchange]]
+request = "GET /v1/projects/api/secrets/production_API_KEY/versions/latest:access"
+headers = { authorization = "Bearer {{ fake.token }}" }
+status = 200
+response = '''
+{"name": "projects/item-1/secrets/production_API_KEY/versions/1", "payload": {"data": "{{ fake.API_KEY | base64 }}", "dataCrc32c": "{{ decoy.API_KEY }}"}}'''
+
+[expect]
+values = ["DATABASE_URL", "API_KEY"]
