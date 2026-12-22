@@ -1,0 +1,9 @@
+source = "https://infisical.com/docs/api-reference/overview/errors"
+
+[[exchange]]
+request = "GET /api/v4/secrets?projectId=api&environment=production"
+status = 403
+response = '{"reqId": "req-abc123", "statusCode": 403, "message": "refused", "error": "PermissionDenied"}'
+
+[expect]
+outcome = "denied"

@@ -1,0 +1,20 @@
+slug = "infisical"
+name = "Infisical"
+url = "{{ domain }}"
+headers = { Authorization = "Bearer {{ token }}" }
+
+[credential.token]
+env = "INFISICAL_TOKEN"
+
+[setting.domain]  # the instance, without /api: https://eu.infisical.com or your own
+env = "INFISICAL_DOMAIN"
+default = "https://us.infisical.com"
+
+[[read]]  # project = its id; reads the folder at /
+request = "GET /api/v4/secrets?projectId={{ project }}&environment={{ environment }}"
+keys = "/secrets/*"
+name = "/secretKey"
+value = "/secretValue"
+hidden = "/secretValueHidden"
+partial = "/imports/*/secrets/*"  # imported keys are a second list: fail rather than drop them
+next = "none"

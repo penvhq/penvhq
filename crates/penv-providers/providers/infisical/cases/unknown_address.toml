@@ -1,0 +1,9 @@
+source = "https://infisical.com/docs/api-reference/overview/errors"
+
+[[exchange]]
+request = "GET /api/v4/secrets?projectId=api&environment=production"
+status = 404
+response = '{"reqId": "req-abc123", "statusCode": 404, "message": "refused", "error": "NotFound"}'
+
+[expect]
+outcome = "not_found"
