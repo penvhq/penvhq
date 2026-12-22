@@ -1,0 +1,15 @@
+source = "https://docs.aws.amazon.com/systems-manager/latest/APIReference/API_GetParametersByPath.html"
+
+[address]
+project = "team/api"
+
+[[exchange]]
+request = "POST /"
+headers = { content-type = "application/x-amz-json-1.1", x-amz-target = "AmazonSSM.GetParametersByPath" }
+body = '{"Path": "/team/api/production/", "Recursive": true, "WithDecryption": true, "MaxResults": 10}'
+status = 200
+response = '''
+{"Parameters": [{"Name": "/team/api/production/A", "Type": "String", "Value": "{{ fake.A }}"}]}'''
+
+[expect]
+values = ["A"]

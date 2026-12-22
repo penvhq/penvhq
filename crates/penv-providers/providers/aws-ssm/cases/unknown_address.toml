@@ -1,0 +1,10 @@
+# A path nobody wrote to is an empty list, not an error.
+source = "https://docs.aws.amazon.com/systems-manager/latest/APIReference/API_GetParametersByPath.html"
+
+[[exchange]]
+request = "POST /"
+status = 200
+response = '{"Parameters": []}'
+
+[expect]
+outcome = "not_found"

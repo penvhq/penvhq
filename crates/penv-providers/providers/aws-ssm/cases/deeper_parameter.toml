@@ -1,0 +1,17 @@
+# db/HOST is a parameter one level down: listed as skipped, never read as a key.
+source = "https://docs.aws.amazon.com/systems-manager/latest/APIReference/API_GetParametersByPath.html"
+
+[[exchange]]
+request = "POST /"
+headers = { content-type = "application/x-amz-json-1.1", x-amz-target = "AmazonSSM.GetParametersByPath" }
+body = '{"Path": "/api/production/", "Recursive": true, "WithDecryption": true, "MaxResults": 10}'
+status = 200
+response = '''
+{"Parameters": [
+  {"Name": "/api/production/A", "Type": "String", "Value": "{{ fake.A }}", "Version": 1},
+  {"Name": "/api/production/db/HOST", "Type": "SecureString", "Value": "{{ decoy.HOST }}", "Version": 1}
+]}'''
+
+[expect]
+values = ["A"]
+skipped = ["db/HOST"]

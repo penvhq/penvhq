@@ -1,0 +1,15 @@
+source = "https://docs.aws.amazon.com/systems-manager/latest/APIReference/API_GetParametersByPath.html"
+
+[[exchange]]
+request = "POST /"
+headers = { content-type = "application/x-amz-json-1.1", x-amz-target = "AmazonSSM.GetParametersByPath" }
+body = '{"Path": "/api/production/", "Recursive": true, "WithDecryption": true, "MaxResults": 10}'
+status = 200
+response = '''
+{"Parameters": [
+  {"Name": "/api/production/DATABASE_URL", "Type": "SecureString", "Value": "{{ fake.DATABASE_URL }}", "Version": 1},
+  {"Name": "/api/production/LOG_LEVEL", "Type": "String", "Value": "{{ fake.LOG_LEVEL }}", "Version": 1}
+]}'''
+
+[expect]
+values = ["DATABASE_URL", "LOG_LEVEL"]

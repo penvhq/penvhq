@@ -1,0 +1,19 @@
+# A page can hold zero parameters and still have a next one.
+source = "https://docs.aws.amazon.com/systems-manager/latest/APIReference/API_GetParametersByPath.html"
+
+[[exchange]]
+request = "POST /"
+headers = { content-type = "application/x-amz-json-1.1", x-amz-target = "AmazonSSM.GetParametersByPath" }
+body = '{"Path": "/api/production/", "Recursive": true, "WithDecryption": true, "MaxResults": 10}'
+status = 200
+response = '{"Parameters": [], "NextToken": "item-2"}'
+
+[[exchange]]
+request = "POST /"
+headers = { content-type = "application/x-amz-json-1.1", x-amz-target = "AmazonSSM.GetParametersByPath" }
+body = '{"Path": "/api/production/", "Recursive": true, "WithDecryption": true, "MaxResults": 10, "NextToken": "item-2"}'
+status = 200
+response = '{"Parameters": [{"Name": "/api/production/A", "Type": "String", "Value": "{{ fake.A }}"}]}'
+
+[expect]
+values = ["A"]
