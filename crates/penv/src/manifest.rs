@@ -71,7 +71,6 @@ const META: &[Meta] = &[
         implemented: true,
         reveals_values: true,
         exit_codes: &[0, 1, 2, 3, 5, 6],
-        human_flags: &["i-am-human"],
         env_flags: &[("env", "PENV_ENV")],
         ..DEFAULT_META
     },

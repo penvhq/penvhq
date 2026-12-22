@@ -7,7 +7,7 @@ use penv_cloud::write::MAX_BATCH;
 use penv_schema::Schema;
 use serde_json::json;
 
-use crate::agent::detect_here;
+use crate::agent::{detect_here, person_only};
 use crate::commands::cloud::{
     Cloud, address, key_schema, note, pick_environment, project_name, refuse,
 };
@@ -26,20 +26,18 @@ pub fn run(
     org_flag: Option<&str>,
     prune: bool,
     env: &Env,
+    agent_flag: bool,
 ) -> Result<Report, CliError> {
     let (schema_path, mut schema) = super::load_schema(cwd)?;
     let dir = schema_path.parent().unwrap_or(cwd).to_path_buf();
     let detection = detect_here(env, std::io::stdout().is_terminal());
-    if prune && detection.is_agent() {
-        return Err(CliError::new(
-            "agent_session",
-            format!(
-                "--prune deletes cloud keys, and this session is {}.",
-                detection.name().unwrap_or("an agent")
-            ),
-            "Run penv push --prune yourself, or push without it.",
-        )
-        .with_exit(Exit::Auth));
+    if prune {
+        person_only(
+            &detection,
+            agent_flag,
+            "--prune deletes cloud keys",
+            Some("or push without --prune"),
+        )?;
     }
     if let (true, Some(asked)) = (schema.is_cloud(), org_flag.filter(|v| !v.is_empty())) {
         let named = schema.org.as_deref().unwrap_or_default();
@@ -57,7 +55,7 @@ pub fn run(
     // which takes the cloud. Otherwise the files are read before the server
     // hears anything.
     let named = source::named_environment(env_flag, env, &schema, &dir);
-    let asks = named.is_none() && schema.is_cloud() && super::interactive(out, env, false);
+    let asks = named.is_none() && schema.is_cloud() && super::interactive(out, env, agent_flag);
     let mut opened = None;
     let wanted = if asks {
         let cloud = Cloud::open(env, &detection)?;

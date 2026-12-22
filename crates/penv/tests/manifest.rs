@@ -123,7 +123,7 @@ fn the_policy_flags_say_what_the_design_says() {
         .filter(|f| f["human"] == true)
         .map(|f| f["name"].as_str().unwrap())
         .collect();
-    assert_eq!(human, ["i-am-human"]);
+    assert!(human.is_empty(), "pull has no override: {human:?}");
 
     let run = find(&manifest, "run");
     let env_flag = run["flags"]

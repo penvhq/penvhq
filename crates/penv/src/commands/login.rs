@@ -6,7 +6,7 @@ use penv_cloud::Clock;
 use penv_cloud::api::DevicePoll;
 use serde_json::json;
 
-use crate::agent::detect_here;
+use crate::agent::{detect_here, person_only};
 use crate::commands::cloud::{Cloud, note, open_browser, refuse};
 use crate::env::Env;
 use crate::error::{CliError, Exit};
@@ -17,17 +17,12 @@ use crate::output::{Output, Report};
 pub fn run(out: &Output, _cwd: &Path, env: &Env, agent_flag: bool) -> Result<Report, CliError> {
     let tty = std::io::stdout().is_terminal();
     let detection = detect_here(env, tty);
-    if detection.is_agent() || agent_flag {
-        return Err(CliError::new(
-            "agent_session",
-            format!(
-                "penv login signs a person in, and this session is {}.",
-                detection.name().unwrap_or("an agent")
-            ),
-            "Sign in yourself, or give the agent a machine credential in PENV_TOKEN.",
-        )
-        .with_exit(Exit::Auth));
-    }
+    person_only(
+        &detection,
+        agent_flag,
+        "penv login signs a person in",
+        Some("or give an agent a machine credential in PENV_TOKEN"),
+    )?;
 
     let cloud = Cloud::open(env, &detection)?;
     // A sign-in with nowhere to keep the credential would leave a live one orphaned.

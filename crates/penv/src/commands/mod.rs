@@ -82,18 +82,11 @@ pub fn dispatch(cli: &Cli, out: &Output, cwd: &Path, env: &Env) -> Result<Report
             org.as_deref(),
             *prune,
             env,
-        ),
-        Some(Command::Pull {
-            env: environment,
-            i_am_human,
-        }) => pull::run(
-            out,
-            cwd,
-            environment.as_deref(),
-            *i_am_human,
-            env,
             cli.agent,
         ),
+        Some(Command::Pull { env: environment }) => {
+            pull::run(out, cwd, environment.as_deref(), env, cli.agent)
+        }
         Some(Command::Login) => login::run(out, cwd, env, cli.agent),
         Some(Command::Logout) => logout::run(out, cwd, env),
         Some(Command::Set {

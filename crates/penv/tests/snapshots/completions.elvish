@@ -87,7 +87,6 @@ set edit:completion:arg-completer[penv] = {|@words|
         }
         if (eq $command 'penv;pull') {
             cand '--env' 'The environment to read'
-            cand '--i-am-human' 'Confirm a person, not an agent, asked for the file'
             cand '--json' 'Emit JSON on stdout, whatever stdout is attached to'
             cand '--format' 'Pick the output format: json or text'
             cand '--agent' 'Treat this session as an agent: JSON out, values masked'

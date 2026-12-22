@@ -4,13 +4,12 @@
 use std::io::IsTerminal;
 use std::path::Path;
 
-use penv_agent::Policy;
 use serde_json::json;
 
-use crate::agent::detect_here;
+use crate::agent::{detect_here, person_only};
 use crate::commands::cloud::Fetcher;
 use crate::env::Env;
-use crate::error::{CliError, Exit};
+use crate::error::CliError;
 use crate::files::{show, write_file_making_parents};
 use crate::output::{Output, Report};
 use crate::source;
@@ -23,17 +22,12 @@ pub fn run(
     agent_flag: bool,
 ) -> Result<Report, CliError> {
     let detection = detect_here(env, std::io::stdout().is_terminal());
-    if !Policy::for_(&detection, agent_flag).pull_allowed {
-        return Err(CliError::new(
-            "agent_session",
-            format!(
-                "penv bundle prints the key that opens every value, and this session is {}.",
-                detection.name().unwrap_or("an agent")
-            ),
-            "Run it yourself.",
-        )
-        .with_exit(Exit::Auth));
-    }
+    person_only(
+        &detection,
+        agent_flag,
+        "penv bundle prints the key that opens every value",
+        None,
+    )?;
     let (schema_path, schema) = super::load_schema(cwd)?;
     let dir = schema_path.parent().unwrap_or(cwd).to_path_buf();
     let environment = source::environment(env_flag, env, &schema, &dir);
