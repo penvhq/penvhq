@@ -1,0 +1,11 @@
+# An app with no config vars is an answer, not a missing app.
+source = "assumed"
+
+[[exchange]]
+request = "GET /apps/api-production/config-vars"
+headers = { accept = "application/vnd.heroku+json; version=3", authorization = "Bearer {{ fake.token }}" }
+status = 200
+response = '{}'
+
+[expect]
+values = []

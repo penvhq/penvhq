@@ -1,0 +1,9 @@
+source = "https://devcenter.heroku.com/articles/platform-api-reference#error-responses"
+
+[[exchange]]
+request = "GET /apps/api-production/config-vars"
+status = 403
+response = '{"id": "forbidden", "message": "fake"}'
+
+[expect]
+outcome = "denied"
