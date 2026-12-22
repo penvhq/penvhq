@@ -1,0 +1,10 @@
+source = "assumed"
+
+[[exchange]]
+request = "GET /api/v1/namespaces/production/secrets/api"
+status = 401
+response = '''
+{"kind": "Status", "apiVersion": "v1", "status": "Failure", "reason": "Unauthorized", "code": 401}'''
+
+[expect]
+outcome = "auth"

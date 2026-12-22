@@ -1,0 +1,13 @@
+source = "https://kubernetes.io/docs/reference/kubernetes-api/config-and-storage-resources/secret-v1/"
+
+[[exchange]]
+request = "GET /api/v1/namespaces/production/secrets/api"
+headers = { accept = "application/json", authorization = "Bearer {{ fake.token }}" }
+status = 200
+response = '''
+{"apiVersion": "v1", "kind": "Secret", "type": "Opaque",
+ "metadata": {"name": "api", "namespace": "production", "annotations": {"kubectl.kubernetes.io/last-applied-configuration": "{{ decoy.APPLIED }}"}},
+ "data": {"DATABASE_URL": "{{ fake.DATABASE_URL | base64 }}", "LOG_LEVEL": "{{ fake.LOG_LEVEL | base64 }}"}}'''
+
+[expect]
+values = ["DATABASE_URL", "LOG_LEVEL"]

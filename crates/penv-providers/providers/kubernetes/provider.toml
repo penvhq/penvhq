@@ -1,0 +1,16 @@
+slug = "kubernetes"
+name = "Kubernetes Secrets"
+url = "{{ host }}"
+headers = { Accept = "application/json", Authorization = "Bearer {{ token }}" }
+
+[credential.token]
+env = "KUBE_TOKEN"
+
+[setting.host]  # the API server: https://10.0.0.1:6443
+env = "KUBE_HOST"
+
+[[read]]  # environment = namespace, project = the Secret's name
+request = "GET /api/v1/namespaces/{{ environment }}/secrets/{{ project }}"
+keys = "/data/*"
+decode = "base64"
+next = "none"

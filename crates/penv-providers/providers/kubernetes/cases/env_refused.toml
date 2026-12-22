@@ -1,0 +1,10 @@
+source = "assumed"
+
+[[exchange]]
+request = "GET /api/v1/namespaces/production/secrets/api"
+status = 403
+response = '''
+{"kind": "Status", "apiVersion": "v1", "status": "Failure", "reason": "Forbidden", "code": 403}'''
+
+[expect]
+outcome = "denied"

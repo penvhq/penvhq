@@ -1,0 +1,14 @@
+# A key may have dots: a file for a volume, not a variable.
+source = "https://kubernetes.io/docs/reference/kubernetes-api/config-and-storage-resources/secret-v1/"
+
+[[exchange]]
+request = "GET /api/v1/namespaces/production/secrets/api"
+headers = { accept = "application/json", authorization = "Bearer {{ fake.token }}" }
+status = 200
+response = '''
+{"apiVersion": "v1", "kind": "Secret", "type": "Opaque", "metadata": {"name": "api", "namespace": "production"},
+ "data": {"A": "{{ fake.A | base64 }}", "tls.crt": "{{ decoy.CRT }}"}}'''
+
+[expect]
+values = ["A"]
+skipped = ["tls.crt"]

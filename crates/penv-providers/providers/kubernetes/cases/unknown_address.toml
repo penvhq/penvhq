@@ -1,0 +1,10 @@
+source = "assumed"
+
+[[exchange]]
+request = "GET /api/v1/namespaces/production/secrets/api"
+status = 404
+response = '''
+{"kind": "Status", "apiVersion": "v1", "status": "Failure", "reason": "NotFound", "code": 404}'''
+
+[expect]
+outcome = "not_found"
