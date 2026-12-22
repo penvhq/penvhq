@@ -1,0 +1,17 @@
+slug = "pulumi-esc"
+name = "Pulumi ESC"
+url = "https://api.pulumi.com"
+headers = { Accept = "application/vnd.pulumi+8", Content-Type = "application/json", Authorization = "token {{ token }}" }
+
+[credential.token]
+env = "PULUMI_ACCESS_TOKEN"
+
+[[read]]  # opening resolves every import and provider, and answers with a session
+request = "POST /api/esc/environments/{{ org }}/{{ project }}/{{ environment }}/open"
+capture = { session = "/id" }
+
+[[read]]
+request = "GET /api/esc/environments/{{ org }}/{{ project }}/{{ environment }}/open/{{ session }}"
+keys = "/properties/environmentVariables/value/*"
+value = "/value"
+next = "none"

@@ -1,0 +1,14 @@
+# An import or provider that fails stops the open.
+source = "https://github.com/pulumi/esc/blob/main/cmd/esc/cli/client/apitype.go"
+
+[address]
+org = "acme"
+
+[[exchange]]
+request = "POST /api/esc/environments/acme/api/production/open"
+status = 400
+response = '''
+{"code": 400, "message": "fake", "diagnostics": [{"summary": "fake", "severity": "error"}]}'''
+
+[expect]
+outcome = "invalid_response"

@@ -1,0 +1,12 @@
+source = "assumed"
+
+[address]
+org = "acme"
+
+[[exchange]]
+request = "POST /api/esc/environments/acme/api/production/open"
+status = 404
+response = '{"code": 404, "message": "fake"}'
+
+[expect]
+outcome = "not_found"
