@@ -3,15 +3,14 @@ use std::path::Path;
 
 use penv_cloud::provider::Capability;
 
-use penv_agent::Policy;
 use penv_cloud::api::Fetched;
 use penv_dotenv::ensure_ignored;
 use serde_json::json;
 
-use crate::agent::detect_here;
+use crate::agent::{detect_here, person_only};
 use crate::commands::cloud::{Cloud, address, link, refuse};
 use crate::env::Env;
-use crate::error::{CliError, Exit};
+use crate::error::CliError;
 use crate::files::{ENV_FILE, GITIGNORE_FILE, read_file, show, write_file, write_private_file};
 use crate::output::{Output, Report};
 
@@ -20,29 +19,16 @@ pub fn run(
     out: &Output,
     cwd: &Path,
     env_flag: Option<&str>,
-    i_am_human: bool,
     env: &Env,
     agent_flag: bool,
 ) -> Result<Report, CliError> {
     let detection = detect_here(env, std::io::stdout().is_terminal());
-    let policy = Policy::for_(&detection, agent_flag);
-    // The flag speaks for a person only where one is typing: an agent's pipes
-    // are not a terminal, and --agent says outright that no person is there.
-    let person = i_am_human
-        && !agent_flag
-        && std::io::stdin().is_terminal()
-        && std::io::stdout().is_terminal();
-    if !policy.pull_allowed && !person {
-        return Err(CliError::new(
-            "agent_session",
-            format!(
-                "penv pull writes every value to disk, and this session is {}.",
-                detection.name().unwrap_or("an agent")
-            ),
-            "Run it yourself in a terminal with --i-am-human, or let penv run inject the values instead.",
-        )
-        .with_exit(Exit::Auth));
-    }
+    person_only(
+        &detection,
+        agent_flag,
+        "penv pull writes every value to disk",
+        Some("or let penv run inject the values instead"),
+    )?;
 
     let (schema_path, mut schema) = super::load_schema(cwd)?;
     let dir = schema_path.parent().unwrap_or(cwd).to_path_buf();
@@ -52,7 +38,7 @@ pub fn run(
     cloud.require(Capability::Read)?;
     let bearer = cloud.bearer(env, schema.org.as_deref())?;
     if !schema.is_cloud() {
-        let may_ask = !detection.is_agent() && !agent_flag && std::io::stdin().is_terminal();
+        let may_ask = std::io::stdin().is_terminal();
         link(&cloud, &bearer, &schema_path, &mut schema, may_ask)?;
     }
     let wanted = super::cloud::pick_environment(

@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+### Security
+- **`penv pull --i-am-human` is gone, and `pull` is always refused in an agent session.** An agent could pass the flag from a pseudo-terminal and write every value to disk. Run `penv pull` yourself in a terminal the agent did not start, or let `penv run` inject the values, which the command it runs can still read. A person in a Cursor or Windsurf integrated terminal may be refused too, and should use a separate terminal. Remove the flag from scripts, as it is now an unknown argument.
+- **`penv push --prune` honours `--agent`,** and is refused with it as in a detected agent session.
+- **Agent detection on Linux and macOS walks up to 64 parent processes, not 6,** including PID 1, and names a Node, Bun, Deno or Python process by its script. Windows has no walk and relies on environment markers.
+
 ### Fixed
 - **`env.ts` for TypeScript no longer turns API errors into HTTP 200.** The masked `Response` kept `status` and `statusText` only when `init` was a plain object, so `new Response(res.body, res)` (as Next.js does) lost them.
 

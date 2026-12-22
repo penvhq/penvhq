@@ -156,9 +156,6 @@ pub enum Command {
         /// The environment to read
         #[arg(long)]
         env: Option<String>,
-        /// Confirm a person, not an agent, asked for the file
-        #[arg(long)]
-        i_am_human: bool,
     },
 
     /// Sign in

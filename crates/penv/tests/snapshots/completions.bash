@@ -37,7 +37,7 @@ _penv() {
         init) words="--force --guards --no-guards --output --json --format --agent --provider" ;;
         run) words="--env --no-mask --no-preload --sealed --json --format --agent --provider"; system=-c ;;
         push) words="--env --org --prune --json --format --agent --provider" ;;
-        pull) words="--env --i-am-human --json --format --agent --provider" ;;
+        pull) words="--env --json --format --agent --provider" ;;
         login) words="--json --format --agent --provider" ;;
         logout) words="--json --format --agent --provider" ;;
         set) words="--env --value --json --format --agent --provider" ;;

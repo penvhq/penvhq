@@ -5,6 +5,10 @@
 #[path = "../../penv-cloud/tests/common/mod.rs"]
 mod server;
 
+#[cfg(target_os = "linux")]
+#[path = "common/pty.rs"]
+mod pty;
+
 use std::path::{Path, PathBuf};
 use std::process::{Command, Output, Stdio};
 use std::sync::atomic::{AtomicU32, Ordering};
@@ -387,6 +391,19 @@ fn push_creates_the_project_with_the_environment_it_was_asked_for() {
 }
 
 #[test]
+fn push_prune_is_refused_when_the_session_is_declared_an_agent() {
+    let mock = Mock::new();
+    let env_file = format!("STRIPE_SECRET_KEY={SECRET}\n");
+    let workspace = Workspace::new(&[(".env.schema", &cloud_schema()), (".env", &env_file)]);
+
+    let refused = workspace.run(&mock, &["--agent", "push", "--prune"]);
+    assert_eq!(refused.status.code(), Some(2), "{}", stderr(&refused));
+    assert_eq!(json_of(&stderr(&refused))["error"], "agent_session");
+    assert_eq!(workspace.read(".env"), env_file);
+    assert!(mock.hits("PUT", ENVS).is_empty(), "nothing was sent");
+}
+
+#[test]
 fn push_refuses_an_environment_the_project_does_not_have() {
     let mock = Mock::new();
     mock.on(
@@ -453,7 +470,7 @@ fn pull_is_refused_for_an_agent_and_written_for_a_person() {
     assert!(!workspace.path().join(".env").exists());
     assert!(mock.hits("GET", ENVS).is_empty(), "it never asked");
 
-    let allowed = workspace.run(&mock, &["--json", "pull", "--i-am-human"]);
+    let allowed = workspace.run(&mock, &["--json", "pull"]);
     assert_eq!(allowed.status.code(), Some(0), "{}", stderr(&allowed));
     let report = json_of(&stdout(&allowed));
     assert_eq!(report["keys"], 2);
@@ -1283,7 +1300,7 @@ fn an_expired_login_says_to_sign_in_again() {
     let mock = Mock::new();
     mock.on("GET", ENVS, 401, &json!({ "error": "expired" }).to_string());
     let workspace = Workspace::new(&[(".env.schema", &cloud_schema())]);
-    let output = workspace.run(&mock, &["--json", "pull", "--i-am-human"]);
+    let output = workspace.run(&mock, &["--json", "pull"]);
 
     assert_eq!(output.status.code(), Some(2), "{}", stderr(&output));
     let error = json_of(&stderr(&output));
@@ -1355,7 +1372,7 @@ fn pull_links_a_folder_with_no_header_to_the_one_project_the_account_has() {
     orgs_with_projects(&mock, &[PROJECT]);
     mock.on("GET", ENVS, 200, &values_body());
     let workspace = Workspace::new(&[(".env.schema", &local_schema())]);
-    let output = workspace.run(&mock, &["--json", "pull", "--i-am-human"]);
+    let output = workspace.run(&mock, &["--json", "pull"]);
 
     assert_eq!(output.status.code(), Some(0), "{}", stderr(&output));
     assert!(
@@ -1372,7 +1389,7 @@ fn pull_with_no_header_and_several_projects_lists_them_when_it_cannot_ask() {
     let mock = Mock::new();
     orgs_with_projects(&mock, &[PROJECT, "billing"]);
     let workspace = Workspace::new(&[(".env.schema", &local_schema())]);
-    let output = workspace.run(&mock, &["--json", "pull", "--i-am-human"]);
+    let output = workspace.run(&mock, &["--json", "pull"]);
 
     let error = json_of(&stderr(&output));
     assert_eq!(error["error"], "project_required", "{error}");
@@ -1383,24 +1400,94 @@ fn pull_with_no_header_and_several_projects_lists_them_when_it_cannot_ask() {
     assert_eq!(workspace.read(".env.schema"), local_schema());
 }
 
+#[cfg(target_os = "linux")]
 #[test]
-fn i_am_human_from_an_agent_or_through_a_pipe_does_not_speak_for_a_person() {
+fn pull_is_refused_for_an_agent_on_a_real_terminal() {
+    use std::io::Read;
+    use std::time::{Duration, Instant};
+
+    let mock = Mock::new();
+    mock.on("GET", ENVS, 200, &values_body());
+    let workspace = Workspace::new(&[(".env.schema", &cloud_schema())]);
+    let (mut master, slave) = pty::open_pty();
+    let end = || {
+        std::fs::OpenOptions::new()
+            .read(true)
+            .write(true)
+            .open(&slave)
+            .expect("the terminal's other end")
+    };
+    // Held so the child exiting is no hang-up that drops what it wrote.
+    let held = end();
+    let mut child = workspace
+        .command(&mock)
+        .env("CLAUDECODE", "1")
+        .arg("pull")
+        .stdin(end())
+        .stdout(end())
+        .stderr(end())
+        .spawn()
+        .expect("penv runs");
+    let (sent, seen) = std::sync::mpsc::channel();
+    std::thread::spawn(move || {
+        let mut buffer = [0u8; 1024];
+        while let Ok(n @ 1..) = master.read(&mut buffer) {
+            if sent.send(buffer[..n].to_vec()).is_err() {
+                break;
+            }
+        }
+    });
+
+    let deadline = Instant::now() + Duration::from_secs(20);
+    let status = loop {
+        if let Some(status) = child.try_wait().expect("penv is waited on") {
+            break status;
+        }
+        if Instant::now() > deadline {
+            let _ = child.kill();
+            panic!("pull was not refused");
+        }
+        std::thread::sleep(Duration::from_millis(20));
+    };
+    let mut text = Vec::new();
+    while !String::from_utf8_lossy(&text).contains("agent_session") {
+        text.extend(
+            seen.recv_timeout(Duration::from_secs(5))
+                .expect("the refusal reaches the terminal"),
+        );
+    }
+    drop(held);
+
+    assert_eq!(status.code(), Some(2));
+    assert!(!workspace.path().join(".env").exists());
+    assert!(mock.requests().is_empty(), "it never asked");
+}
+
+#[test]
+fn pull_is_refused_for_an_agent_with_no_override() {
     let mock = Mock::new();
     mock.on("GET", ENVS, 200, &values_body());
     let workspace = Workspace::new(&[(".env.schema", &cloud_schema())]);
 
-    let flagged = workspace.run(&mock, &["--agent", "pull", "--i-am-human"]);
-    assert_eq!(flagged.status.code(), Some(2), "{}", stderr(&flagged));
-    assert_eq!(json_of(&stderr(&flagged))["error"], "agent_session");
-
+    let flagged = workspace.run(&mock, &["--agent", "pull"]);
     let detected = workspace
         .command(&mock)
         .env("CLAUDECODE", "1")
-        .args(["--json", "pull", "--i-am-human"])
+        .args(["--json", "pull"])
         .output()
         .expect("penv runs");
-    assert_eq!(detected.status.code(), Some(2), "{}", stderr(&detected));
-    assert_eq!(json_of(&stderr(&detected))["error"], "agent_session");
+    for refused in [flagged, detected] {
+        assert_eq!(refused.status.code(), Some(2), "{}", stderr(&refused));
+        assert_eq!(json_of(&stderr(&refused))["error"], "agent_session");
+    }
+
+    let removed = workspace.run(&mock, &["pull", "--i-am-human"]);
+    assert!(!removed.status.success());
+    assert!(
+        stderr(&removed).contains("unexpected argument"),
+        "{}",
+        stderr(&removed)
+    );
     assert!(!workspace.path().join(".env").exists());
     assert!(mock.hits("GET", ENVS).is_empty(), "it never asked");
 }
@@ -1412,7 +1499,7 @@ fn pull_with_no_header_and_no_login_says_to_sign_in() {
     let output = workspace
         .command(&mock)
         .env_remove("PENV_TOKEN")
-        .args(["--json", "pull", "--i-am-human"])
+        .args(["--json", "pull"])
         .output()
         .expect("penv runs");
 
@@ -1637,7 +1724,7 @@ fn a_value_the_file_cannot_hold_is_left_out_and_the_rest_is_written() {
     });
     mock.on("GET", ENVS, 200, &body.to_string());
     let workspace = Workspace::new(&[(".env.schema", &cloud_schema())]);
-    let output = workspace.run(&mock, &["--json", "pull", "--i-am-human"]);
+    let output = workspace.run(&mock, &["--json", "pull"]);
 
     assert_eq!(output.status.code(), Some(0), "{}", stderr(&output));
     let report = json_of(&stdout(&output));
@@ -1661,7 +1748,7 @@ fn a_pulled_env_file_is_readable_only_by_this_account() {
     let mock = Mock::new();
     mock.on("GET", ENVS, 200, &values_body());
     let workspace = Workspace::new(&[(".env.schema", &cloud_schema())]);
-    let output = workspace.run(&mock, &["--json", "pull", "--i-am-human"]);
+    let output = workspace.run(&mock, &["--json", "pull"]);
     assert_eq!(output.status.code(), Some(0), "{}", stderr(&output));
 
     let mode = std::fs::metadata(workspace.path().join(".env"))
@@ -2488,10 +2575,7 @@ fn pull_writes_a_redacted_marker_and_no_value_line_for_a_write_only_key() {
     mock.on("GET", PRODUCTION, 200, &write_only_body(&[]));
     let workspace = Workspace::new(&[(".env.schema", &write_only_schema())]);
 
-    let output = workspace.run(
-        &mock,
-        &["--json", "pull", "--env", "production", "--i-am-human"],
-    );
+    let output = workspace.run(&mock, &["--json", "pull", "--env", "production"]);
     assert_eq!(output.status.code(), Some(0), "{}", stderr(&output));
     let report = json_of(&stdout(&output));
     assert_eq!(report["redacted"], json!(["DB_PASSWORD"]));
@@ -2506,17 +2590,7 @@ fn pull_writes_a_redacted_marker_and_no_value_line_for_a_write_only_key() {
     assert!(!written.contains("DB_PASSWORD="), "{written}");
     assert!(!stderr(&output).contains("penv set"), "{}", stderr(&output));
 
-    let text = workspace.run(
-        &mock,
-        &[
-            "--format",
-            "text",
-            "pull",
-            "--env",
-            "production",
-            "--i-am-human",
-        ],
-    );
+    let text = workspace.run(&mock, &["--format", "text", "pull", "--env", "production"]);
     assert!(
         stdout(&text)
             .contains("Write-only in penv.cloud, written as a redacted marker: DB_PASSWORD"),

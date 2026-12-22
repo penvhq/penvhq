@@ -77,7 +77,6 @@ complete -c penv -n '__fish_penv_at "push"' -l env -r -d 'The environment to wri
 complete -c penv -n '__fish_penv_at "push"' -l org -r -d 'The organisation that owns a project penv is about to create'
 complete -c penv -n '__fish_penv_at "push"' -l prune -d 'Delete cloud keys the schema no longer lists'
 complete -c penv -n '__fish_penv_at "pull"' -l env -r -d 'The environment to read'
-complete -c penv -n '__fish_penv_at "pull"' -l i-am-human -d 'Confirm a person, not an agent, asked for the file'
 complete -c penv -n '__fish_penv_at "set"' -l env -r -d 'The environment to write to'
 complete -c penv -n '__fish_penv_at "set"' -l value -r -d 'Refused: a value passed here lands in the shell history'
 complete -c penv -n '__fish_penv_at "unset"' -l env -r -d 'The environment to write to'
