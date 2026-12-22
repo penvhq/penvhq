@@ -1,4 +1,4 @@
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 use penv_cloud::Address;
 use toml::de::DeTable;
@@ -13,7 +13,9 @@ use crate::template::{Part, Template};
 pub struct Case {
     /// `None`: assumed, with no vendor page behind it.
     pub source: Option<String>,
-    pub at: Address,
+    org: Option<String>,
+    project: String,
+    environment: String,
     pub exchanges: Vec<Exchange>,
     pub expect: Expect,
     pub expect_at: Position,
@@ -34,6 +36,7 @@ pub enum Expect {
     Values {
         values: Vec<String>,
         unset: Vec<String>,
+        skipped: Vec<String>,
     },
     Outcome(Kind),
 }
@@ -45,20 +48,46 @@ pub enum Planted {
     Decoy(String),
 }
 
+/// How a case writes a value, as the vendor would.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Form {
+    Text,
+    /// Inside JSON that is itself a JSON string.
+    Json,
+    Base64,
+    /// The keys and values as one JSON object, in base64.
+    ObjectBase64,
+}
+
 impl Planted {
-    /// `fake.KEY`, `decoy.KEY`, and `| json` for a string inside JSON inside JSON.
-    pub fn parse(text: &str) -> Option<(Planted, bool)> {
-        let (name, json) = match text.split_once('|') {
-            Some((name, filter)) if filter.trim() == "json" => (name.trim(), true),
-            Some(_) => return None,
-            None => (text, false),
+    /// `fake.KEY` or `decoy.KEY`, and what is done to it. Only an object has several.
+    pub fn parse(text: &str) -> Option<(Vec<Planted>, Form)> {
+        let mut words = text.split('|').map(str::trim);
+        let names: Vec<_> = words.next()?.split(',').map(Planted::one).collect();
+        let names = names.into_iter().collect::<Option<Vec<_>>>()?;
+        let form = match words.collect::<Vec<_>>().as_slice() {
+            [] => Form::Text,
+            ["json"] => Form::Json,
+            ["base64"] => Form::Base64,
+            ["object", "base64"] => Form::ObjectBase64,
+            _ => return None,
         };
-        let (kind, key) = name.split_once('.')?;
+        (names.len() == 1 || form == Form::ObjectBase64).then_some((names, form))
+    }
+
+    fn one(text: &str) -> Option<Planted> {
+        let (kind, key) = text.trim().split_once('.')?;
         let good = !key.is_empty() && key.chars().all(|c| c.is_ascii_alphanumeric() || c == '_');
         match kind {
-            "fake" if good => Some((Planted::Fake(key.into()), json)),
-            "decoy" if good => Some((Planted::Decoy(key.into()), json)),
+            "fake" if good => Some(Planted::Fake(key.into())),
+            "decoy" if good => Some(Planted::Decoy(key.into())),
             _ => None,
+        }
+    }
+
+    pub fn key(&self) -> &str {
+        match self {
+            Planted::Fake(key) | Planted::Decoy(key) => key,
         }
     }
 
@@ -89,6 +118,24 @@ impl Case {
         self.lines.get(key).copied()
     }
 
+    /// The address it reads. An org nobody wrote is there only if the provider has one.
+    pub fn address(&self, has_org: bool) -> Address {
+        let org = self.org.as_deref();
+        let org = org.unwrap_or(if has_org { "acme" } else { "" });
+        Address::new(org, &self.project, &self.environment)
+    }
+
+    /// Every fake a response holds, once.
+    pub fn answered(&self) -> BTreeSet<String> {
+        let names = self.exchanges.iter().flat_map(|e| e.response.names());
+        let planted = names.filter_map(|name| Some(Planted::parse(name)?.0));
+        let fakes = planted.flatten().filter_map(|planted| match planted {
+            Planted::Fake(key) => Some(key),
+            Planted::Decoy(_) => None,
+        });
+        fakes.collect()
+    }
+
     pub fn planted(&self) -> Vec<Planted> {
         let templates = self.exchanges.iter().flat_map(|exchange| {
             let headers = exchange.headers.iter().flatten().map(|(_, value, _)| value);
@@ -100,6 +147,7 @@ impl Case {
         templates
             .flat_map(Template::names)
             .filter_map(|name| Some(Planted::parse(name)?.0))
+            .flatten()
             .collect()
     }
 }
@@ -125,18 +173,14 @@ fn case<'a>(reader: &mut Reader<'a>, root: &DeTable<'a>) -> Option<Case> {
         );
     }
 
-    let mut at = Address::new("acme", "api", "production");
+    let mut org = None;
+    let (mut project, mut environment) = ("api".to_string(), "production".to_string());
     if let Some(table) = root.get("address").and_then(|n| reader.table(n, "address")) {
         reader.known(table, "address", &["org", "project", "environment"]);
-        for (name, part) in [
-            ("org", &mut at.org),
-            ("project", &mut at.project),
-            ("environment", &mut at.environment),
-        ] {
-            if let Some(text) = table.get(name).and_then(|n| reader.string(n, name)) {
-                *part = text;
-            }
-        }
+        let mut text = |name: &str| table.get(name).and_then(|n| reader.string(n, name));
+        org = text("org");
+        project = text("project").unwrap_or(project);
+        environment = text("environment").unwrap_or(environment);
     }
 
     let exchanges = match root.get("exchange") {
@@ -164,40 +208,48 @@ fn case<'a>(reader: &mut Reader<'a>, root: &DeTable<'a>) -> Option<Case> {
     };
     let table = reader.table(node, "expect")?;
     let expect_at = reader.at(&node.span());
-    reader.known(table, "expect", &["values", "unset", "outcome"]);
+    reader.known(table, "expect", &["values", "unset", "skipped", "outcome"]);
     let mut list = |name: &str| {
         let node = table.get(name);
         node.map(|node| reader.strings(node, name))
     };
-    let expect = match (list("values"), list("unset"), table.get("outcome")) {
-        (None, None, Some(node)) => match node.get_ref().as_str().and_then(Kind::outcome) {
+    let expect = match (
+        list("values"),
+        list("unset"),
+        list("skipped"),
+        table.get("outcome"),
+    ) {
+        (None, None, None, Some(node)) => match node.get_ref().as_str().and_then(Kind::outcome) {
             Some(kind) => Expect::Outcome(kind),
             None => {
                 reader.invalid(
                     node,
                     "outcome is not one penv knows.",
-                    format!("Use one of: {}.", outcomes()),
+                    format!("Use one of: {}.", outcomes(&Kind::OUTCOMES)),
                 );
                 return None;
             }
         },
-        (None, None, None) | (_, _, Some(_)) => {
+        (None, None, None, None) | (_, _, _, Some(_)) => {
             reader.report(
                 expect_at,
                 "field_invalid",
-                "expect wants either values and unset, or outcome.",
+                "expect wants either values, unset and skipped, or outcome.",
                 fix,
             );
             return None;
         }
-        (values, unset, None) => Expect::Values {
+        (values, unset, skipped, None) => Expect::Values {
             values: values.unwrap_or_default(),
             unset: unset.unwrap_or_default(),
+            skipped: skipped.unwrap_or_default(),
         },
     };
     Some(Case {
         source: source.filter(|source| source != "assumed"),
-        at,
+        org,
+        project,
+        environment,
         exchanges,
         expect,
         expect_at,
@@ -266,6 +318,14 @@ fn exchange<'a>(reader: &mut Reader<'a>, node: &Node<'a>) -> Option<Exchange> {
             for (key, node) in reader.table(node, "headers")? {
                 let name = key.get_ref().to_ascii_lowercase();
                 let at = reader.at(&key.span());
+                if out.iter().any(|(n, _, _)| *n == name) {
+                    reader.report(
+                        at,
+                        "field_invalid",
+                        format!("{name} is written twice."),
+                        "Keep one.",
+                    );
+                }
                 out.push((name.clone(), planted(reader, node, &name)?, at));
             }
             Some(out)
@@ -302,8 +362,8 @@ fn planted(reader: &mut Reader, node: &Node, what: &str) -> Option<Template> {
             reader.report(
                 at,
                 "unknown_name",
-                format!("{what} has a placeholder a case does not know."),
-                "Write {{ fake.KEY }}, {{ decoy.KEY }}, or {{ fake.KEY | json }} inside JSON inside a string.",
+                format!("{{{{ {name} }}}} is not a placeholder a case knows."),
+                "Write {{ fake.KEY }} or {{ decoy.KEY }}, with | json inside JSON inside a string, or | base64 where the vendor encodes it.",
             );
         }
     }

@@ -1,20 +1,21 @@
 use std::collections::{BTreeMap, BTreeSet};
 
-use penv_cloud::api::{checked_base_url, encode_segment};
+use penv_cloud::api::encode_segment;
+use penv_cloud::b64;
 use penv_cloud::error::printable;
 use penv_cloud::{Address, CloudKey, EnvBody, Fetched};
-use serde_json::Value;
+use serde_json::{Value, json};
 
-use crate::pointer::{self, Pointer};
-use crate::provider::{Ask, Fault, Host, Kind, Provider, Request, Response, Words};
+use crate::pointer::{Path, Pointer};
+use crate::provider::{Ask, Fault, Host, Kind, MAX_BODY, Provider, Request, Response, Words};
 use crate::sigv4;
-use crate::spec::{Read, Spec, Var};
+use crate::spec::{Carry, ITEM, Read, Spec, Var, is_label, plain_url};
 use crate::template::{Part, Template, encode_literal};
 
 /// A vendor that keeps answering with a next page never ends otherwise.
 const MAX_PAGES: usize = 1000;
-/// Above this a JSON number has already lost digits.
-const EXACT: f64 = 9_007_199_254_740_992.0;
+/// Each is one request, so a list read one by one stops here.
+const MAX_ITEMS: usize = 1000;
 
 /// Runs one `provider.toml`.
 pub struct Interpreter {
@@ -32,6 +33,17 @@ struct Stop {
 }
 
 type Step<T> = Result<T, Stop>;
+
+/// Names a request is built from. Credentials are never among them.
+type Names = BTreeMap<String, String>;
+
+/// What every request of one read shares.
+struct Run<'a> {
+    base: String,
+    given: &'a Names,
+    headers: Vec<(String, String)>,
+    now: u64,
+}
 
 impl Stop {
     fn new(kind: Kind, field: impl Into<String>) -> Stop {
@@ -67,13 +79,13 @@ impl Interpreter {
         Interpreter { spec, host }
     }
 
-    fn env(&self, var: &Var) -> Option<&str> {
-        let value = self.host.env.get(&var.env)?;
-        (!value.is_empty()).then_some(value)
+    fn env<'a>(&'a self, var: &'a Var) -> Option<&'a str> {
+        let set = self.host.env.get(&var.env).filter(|v| !v.is_empty());
+        set.or(var.default.as_ref()).map(String::as_str)
     }
 
     /// Every value the environment gives, by placeholder name.
-    fn given(&self) -> Step<BTreeMap<String, String>> {
+    fn given(&self) -> Step<Names> {
         let missing = |vars: &[Var]| -> Vec<String> {
             vars.iter()
                 .filter(|var| !var.optional && self.env(var).is_none())
@@ -100,9 +112,10 @@ impl Interpreter {
             let url: Vec<_> = self.spec.url.names().collect();
             let vars = &self.spec.settings;
             lost.retain(|env| {
-                !vars
-                    .iter()
-                    .any(|v| v.env == *env && url.contains(&v.name.as_str()))
+                !vars.iter().any(|v| {
+                    let signed = self.spec.sign.is_some() && v.name == "region";
+                    v.env == *env && url.contains(&v.name.as_str()) && !signed
+                })
             });
         }
         if !lost.is_empty() {
@@ -112,16 +125,28 @@ impl Interpreter {
                 format!("Set {lost}."),
             ));
         }
-        Ok(self
-            .spec
-            .credentials
-            .iter()
-            .chain(&self.spec.settings)
-            .filter_map(|var| Some((var.name.clone(), self.env(var)?.to_string())))
-            .collect())
+        let mut given = Names::new();
+        for var in self.spec.vars() {
+            let Some(value) = self.env(var) else { continue };
+            if value.chars().any(char::is_control) {
+                return Err(Stop::new(Kind::Invalid, "setting").because(
+                    format!("{} has a line break or control character in it.", var.env),
+                    format!("Set {} again without the trailing newline.", var.env),
+                ));
+            }
+            given.insert(var.name.clone(), value.to_string());
+        }
+        // The signature names the region, whatever host the request goes to.
+        if self.spec.sign.is_some() && !given.get("region").is_some_and(|r| is_label(r)) {
+            return Err(Stop::new(Kind::Invalid, "setting").because(
+                "The region setting is not the name of a region.",
+                "Set it to a name such as us-east-1.",
+            ));
+        }
+        Ok(given)
     }
 
-    fn base(&self, given: &BTreeMap<String, String>) -> Step<String> {
+    fn base(&self, given: &Names) -> Step<String> {
         let bad = |message: String| {
             Stop::new(Kind::Invalid, "url").because(
                 message,
@@ -142,38 +167,23 @@ impl Interpreter {
                 }
             })?,
         };
-        if url.contains(|c: char| c.is_whitespace() || c.is_control() || "?#\\".contains(c)) {
-            return Err(bad(format!(
-                "The address of {} is not a plain URL.",
-                self.spec.name
-            )));
-        }
-        // Its error quotes the URL, so it is replaced.
-        checked_base_url(&url).map_err(|_| {
+        plain_url(&url).ok_or_else(|| {
             bad(format!(
-                "The address of {} is not https, and a credential only travels over https.",
+                "The address of {} is not a plain https URL, and a credential only travels over https.",
                 self.spec.name
             ))
         })
     }
 
-    fn headers(&self, given: &BTreeMap<String, String>) -> Step<Vec<(String, String)>> {
+    fn headers(&self, given: &Names) -> Vec<(String, String)> {
         let mut out = Vec::new();
         for (name, template) in &self.spec.headers {
             // An optional value that is not set leaves its whole header out.
             let value = template.render(str::to_string, |n| given.get(n).cloned().ok_or(()));
             let Ok(value) = value else { continue };
-            if value.chars().any(char::is_control) {
-                return Err(Stop::new(Kind::Invalid, format!("headers.{name}")).because(
-                    format!(
-                        "A value for the {name} header has a line break or control character in it."
-                    ),
-                    "Set the variable again without the trailing newline.",
-                ));
-            }
             out.push((name.clone(), value));
         }
-        Ok(out)
+        out
     }
 
     fn fetch(&self, ask: &Ask) -> Step<EnvBody> {
@@ -184,79 +194,75 @@ impl Interpreter {
                 format!("Write # @penv={}:<org>/<project>.", self.spec.slug),
             ));
         }
+        if !ask.at.org.is_empty() && !self.spec.uses("org") {
+            return Err(Stop::new(Kind::Invalid, "read").because(
+                format!(
+                    "{} has one part in its address, and this one has two.",
+                    self.spec.name
+                ),
+                format!("Write # @penv={}:<project>.", self.spec.slug),
+            ));
+        }
         let given = self.given()?;
-        let base = self.base(&given)?;
-        let headers = self.headers(&given)?;
-        // Credentials stay out of `names`, which is what a request is built from.
+        let run = Run {
+            base: self.base(&given)?,
+            headers: self.headers(&given),
+            given: &given,
+            now: ask.now,
+        };
         for setting in &self.spec.settings {
             if let Some(value) = given.get(&setting.name) {
                 names.insert(setting.name.clone(), value.clone());
             }
         }
 
-        let send = |method, url: String, body: Option<String>, field: &str| -> Step<Value> {
-            let mut request = Request {
-                method,
-                url,
-                headers: headers.clone(),
-                body,
-            };
-            if let Some(service) = &self.spec.sign {
-                let given = |name: &str| given.get(name).map(String::as_str);
-                let keys = sigv4::Keys {
-                    access_key_id: given("access_key_id").unwrap_or_default(),
-                    secret_access_key: given("secret_access_key").unwrap_or_default(),
-                    session_token: given("session_token"),
-                    region: given("region").unwrap_or_default(),
-                    service,
-                };
-                sigv4::sign(&mut request, &keys, ask.now);
-            }
-            let response = self
-                .host
-                .transport
-                .send(&request)
-                .map_err(|_| Stop::new(Kind::Offline, field))?;
-            self.accept(&response, field)
-        };
-
         let mut keys = Keys::default();
+        let mut items = Vec::new();
         for (i, read) in self.spec.reads.iter().enumerate() {
             let field = format!("read.{i}");
-            let url = format!("{base}{}", target(&read.target, &names, &field)?);
-            let request = format!("{field}.request");
-            let mut body = match &read.body {
-                Some(body) => Some(body.render(&mut |n: &str| value_of(&names, n, &field))?),
-                None => None,
-            };
-            let mut tokens = BTreeSet::new();
-            loop {
-                let text = body.as_ref().map(Value::to_string);
-                let answer = send(read.method, url.clone(), text, &request)?;
-                self.partial(read, &answer, &field)?;
+            if let Some(each) = &read.each {
+                let last = &self.spec.reads[i + 1];
+                let only = Only::new(last, &names, &format!("read.{}", i + 1))?;
+                self.pages(&run, i, &names, &mut |answer| {
+                    for (_, row) in rows(each, answer, &format!("{field}.each"))? {
+                        let item = item(read, row, &format!("{field}.item"))?;
+                        match only.fit(&item) {
+                            Fit::Dropped => continue,
+                            Fit::Key(name) if !is_identifier(name) => keys.skip(name),
+                            _ => items.push(item),
+                        }
+                        keys.matched = true;
+                    }
+                    if items.len() > MAX_ITEMS {
+                        return Err(Stop::shape(
+                            format!("{field}.each"),
+                            format!("The list has more than {MAX_ITEMS} keys, and each is read with a request of its own."),
+                        ));
+                    }
+                    Ok(())
+                })?;
+            } else if read.keys.is_some() {
+                let only = Only::new(read, &names, &field)?;
+                self.pages(&run, i, &names, &mut |answer| {
+                    collect(read, answer, &only, &field, &mut keys)
+                })?;
+            } else if read.capture.is_empty() {
+                let only = Only::new(read, &names, &field)?;
+                for item in items.drain(..) {
+                    names.insert(ITEM.to_string(), item.clone());
+                    let answer = self.answer(&run, i, &names, None)?;
+                    keys.take(read, &item, &answer, &only, &field)?;
+                }
+            } else {
+                let answer = self.answer(&run, i, &names, None)?;
                 for (name, from) in &read.capture {
                     let at = format!("{field}.capture");
                     names.insert(name.clone(), captured(from, &answer, name, &at)?);
                 }
-                if read.keys.is_some() {
-                    collect(read, &answer, &names, &field, &mut keys)?;
-                }
-                let Some((name, token)) = next_page(read, &answer) else {
-                    break;
-                };
-                if !tokens.insert(token.clone()) || tokens.len() > MAX_PAGES {
-                    return Err(Stop::shape(
-                        format!("{field}.next"),
-                        "The vendor sent the same next page twice, so the read would never end.",
-                    ));
-                }
-                if let Some(Value::Object(body)) = &mut body {
-                    body.insert(name.to_string(), Value::String(token));
-                }
             }
             // A namespace made of name prefixes exists only through its secrets.
             if (read.prefix.is_some() || read.blob.is_some()) && !keys.matched {
-                return Err(Stop::new(Kind::NotFound, request));
+                return Err(Stop::new(Kind::NotFound, format!("{field}.request")));
             }
         }
         Ok(EnvBody {
@@ -266,12 +272,135 @@ impl Interpreter {
         })
     }
 
+    /// Every page of one list, in order.
+    fn pages(
+        &self,
+        run: &Run,
+        step: usize,
+        names: &Names,
+        take: &mut dyn FnMut(&Value) -> Step<()>,
+    ) -> Step<()> {
+        let field = format!("read.{step}.next");
+        let mut seen = BTreeSet::new();
+        let mut token = None;
+        loop {
+            let answer = self.answer(run, step, names, token.as_deref())?;
+            take(&answer)?;
+            let Some(page) = &self.spec.reads[step].next else {
+                return Ok(());
+            };
+            let next = match page.token.one(&answer) {
+                None | Some(Value::Null) => return Ok(()),
+                Some(Value::String(next)) if next.is_empty() => return Ok(()),
+                Some(Value::String(next)) => next.clone(),
+                Some(_) => {
+                    return Err(Stop::shape(
+                        field,
+                        "The next page's token is not text, so the rest of the list cannot be asked for.",
+                    ));
+                }
+            };
+            if !seen.insert(next.clone()) {
+                return Err(Stop::shape(
+                    field,
+                    "The vendor sent the same next page twice, so the read would never end.",
+                ));
+            }
+            if seen.len() == MAX_PAGES {
+                return Err(Stop::shape(
+                    field,
+                    format!("The list has more than {MAX_PAGES} pages, and penv stops there."),
+                ));
+            }
+            token = Some(next);
+        }
+    }
+
+    /// One request of a `[[read]]`, and its good answer.
+    fn answer(&self, run: &Run, step: usize, names: &Names, token: Option<&str>) -> Step<Value> {
+        let read = &self.spec.reads[step];
+        let field = format!("read.{step}");
+        let mut url = format!("{}{}", run.base, target(&read.target, names, &field)?);
+        let mut body = match &read.body {
+            Some(body) => Some(body.render(&mut |n: &str| value_of(names, n, &field))?),
+            None => None,
+        };
+        match (read.next.as_ref().map(|page| &page.into), token, &mut body) {
+            (Some(Carry::Query(name)), Some(token), _) => {
+                url.push(if url.contains('?') { '&' } else { '?' });
+                url.push_str(&format!(
+                    "{}={}",
+                    encode_literal(name),
+                    encode_segment(token)
+                ));
+            }
+            (Some(Carry::Body(name)), Some(token), Some(Value::Object(body))) => {
+                body.insert(name.clone(), Value::String(token.to_string()));
+            }
+            _ => {}
+        }
+        let mut request = Request {
+            step,
+            method: read.method,
+            url,
+            headers: run.headers.clone(),
+            body: body.map(|body| body.to_string()),
+        };
+        if let Some(service) = &self.spec.sign {
+            let given = |name: &str| run.given.get(name).map(String::as_str);
+            let keys = sigv4::Keys {
+                access_key_id: given("access_key_id").unwrap_or_default(),
+                secret_access_key: given("secret_access_key").unwrap_or_default(),
+                session_token: given("session_token"),
+                region: given("region").unwrap_or_default(),
+                service,
+            };
+            sigv4::sign(&mut request, &keys, run.now);
+        }
+        for (name, value) in &request.headers {
+            if value.chars().any(char::is_control) {
+                return Err(Stop::new(Kind::Invalid, format!("headers.{name}")).because(
+                    format!("The {name} header has a line break or control character in it."),
+                    "Remove it from the definition.",
+                ));
+            }
+        }
+        let field = format!("{field}.request");
+        let response = self
+            .host
+            .transport
+            .send(&request)
+            .map_err(|_| Stop::new(Kind::Offline, &field))?;
+        let answer = self.accept(&response, &field)?;
+        self.partial(read, &answer, &format!("read.{step}.partial"))?;
+        Ok(answer)
+    }
+
     /// The JSON of a good answer, or the outcome the status and code stand for.
     fn accept(&self, response: &Response, field: &str) -> Step<Value> {
         let status = response.status;
+        if response.body.len() > MAX_BODY {
+            let most = MAX_BODY / 1024 / 1024;
+            return Err(Stop::shape(
+                field,
+                format!("The answer is larger than {most} MB, and penv reads no more."),
+            )
+            .status(status));
+        }
         let json = serde_json::from_slice::<Value>(&response.body);
-        if (200..300).contains(&status) {
+        if status == 200 {
             return json.map_err(|_| Stop::shape(field, "The answer is not JSON.").status(status));
+        }
+        // 206 is part of an answer, and 202 is none yet.
+        if (201..300).contains(&status) {
+            return Err(Stop::shape(
+                field,
+                format!(
+                    "{} answered {status}, and only 200 is a full answer.",
+                    self.spec.name
+                ),
+            )
+            .status(status));
         }
         if (300..400).contains(&status) {
             return Err(Stop::new(Kind::InvalidResponse, "url")
@@ -322,17 +451,31 @@ impl Interpreter {
         errors.get(&code).or_else(|| errors.get(short)).copied()
     }
 
+    /// Any entry fails the read, whether or not it has a code penv knows.
     fn partial(&self, read: &Read, answer: &Value, field: &str) -> Step<()> {
-        let codes = read.partial.as_ref().and_then(|p| p.find(answer));
-        let codes = codes.unwrap_or_default();
-        let field = format!("{field}.partial");
-        match codes.iter().find_map(|(_, code)| self.mapped(code)) {
+        let Some(pointer) = &read.partial else {
+            return Ok(());
+        };
+        if matches!(pointer.parent().one(answer), None | Some(Value::Null)) {
+            return Ok(());
+        }
+        let split = pointer.rows();
+        let codes: Vec<Option<&Value>> = match &split {
+            None => vec![pointer.one(answer)],
+            Some((rows, code)) => match rows.find(answer) {
+                Some(rows) => rows.iter().map(|(_, row)| code.one(row)).collect(),
+                None => vec![None],
+            },
+        };
+        if codes.is_empty() {
+            return Ok(());
+        }
+        match codes.into_iter().flatten().find_map(|c| self.mapped(c)) {
             Some(kind) => Err(Stop::new(kind, field)),
-            None if !codes.is_empty() => Err(Stop::shape(
+            None => Err(Stop::shape(
                 field,
                 format!("{} could not read every key.", self.spec.name),
             )),
-            None => Ok(()),
         }
     }
 
@@ -399,12 +542,14 @@ impl Interpreter {
 impl Provider for Interpreter {
     fn identity(&self, at: &Address) -> Result<Option<String>, Fault> {
         let given = self.given().map_err(|stop| self.fault(stop, at))?;
-        let mut proof = self.spec.slug.clone();
-        for var in &self.spec.credentials {
-            let value = given.get(&var.name).map_or("", String::as_str);
-            proof.push_str(&format!(":{}:{value}", value.len()));
-        }
-        Ok(Some(proof))
+        let url = self.base(&given).map_err(|stop| self.fault(stop, at))?;
+        let values = self
+            .spec
+            .vars()
+            .map(|var| (&var.name, given.get(&var.name)));
+        let values: Vec<_> = values.collect();
+        let proof = json!([self.spec.slug, self.spec.digest, url, values]);
+        Ok(Some(proof.to_string()))
     }
 
     fn read(&self, ask: &Ask) -> Result<Fetched, Fault> {
@@ -423,33 +568,18 @@ struct Keys {
 }
 
 impl Keys {
-    fn add(&mut self, name: &str, value: Option<&Value>, field: &str) -> Step<()> {
-        if !is_identifier(name) {
-            self.skipped.push(printable(name));
-            return Ok(());
-        }
+    /// Reported by name: dropping it in silence would look like a full read.
+    fn skip(&mut self, name: &str) {
+        self.skipped.push(printable(name));
+    }
+
+    fn add(&mut self, name: &str, value: Option<String>, field: &str) -> Step<()> {
         if !self.seen.insert(name.to_string()) {
             return Err(Stop::shape(
                 format!("{field}.name"),
                 "Two entries have the same key, and penv does not choose between them.",
             ));
         }
-        let value = match value {
-            Some(Value::String(text)) => Some(text.clone()),
-            Some(Value::Bool(b)) => Some(b.to_string()),
-            Some(Value::Number(n)) => {
-                let exact = n.is_i64() || n.is_u64() || n.as_f64().is_some_and(|f| f.abs() < EXACT);
-                if !exact {
-                    return Err(Stop::shape(
-                        format!("{field}.value"),
-                        format!("{name} is a number too large to copy exactly."),
-                    ));
-                }
-                Some(n.to_string())
-            }
-            // Listed, with no value: null, absent or nested.
-            _ => None,
-        };
         self.found.push(CloudKey {
             path: String::new(),
             name: name.to_string(),
@@ -462,35 +592,96 @@ impl Keys {
         });
         Ok(())
     }
+
+    /// One entry under its full name: a key, a blob of keys, or neither.
+    fn take(&mut self, read: &Read, name: &str, row: &Value, only: &Only, field: &str) -> Step<()> {
+        match only.fit(name) {
+            Fit::Dropped => return Ok(()),
+            // Checked first: an error may show a key's name, never what else was found there.
+            Fit::Key(name) if !is_identifier(name) => self.skip(name),
+            Fit::Key(name) => self.add(name, value(read, name, row, field)?, field)?,
+            Fit::Blob => {
+                let text = value(read, name, row, field)?;
+                let object = text.and_then(|text| serde_json::from_str::<Value>(&text).ok());
+                let Some(Value::Object(object)) = object else {
+                    return Err(Stop::shape(
+                        format!("{field}.blob"),
+                        "The secret at blob is not a JSON object of keys.",
+                    ));
+                };
+                for (name, value) in &object {
+                    if is_identifier(name) {
+                        self.add(name, scalar(name, value, field)?, field)?;
+                    } else {
+                        self.skip(name);
+                    }
+                }
+            }
+        }
+        self.matched = true;
+        Ok(())
+    }
 }
 
-fn collect(
-    read: &Read,
-    answer: &Value,
-    names: &BTreeMap<String, String>,
+/// Which names `prefix` and `blob` keep.
+struct Only {
+    prefix: Option<String>,
+    blob: Option<String>,
+}
+
+enum Fit<'a> {
+    /// The name with the prefix cut off.
+    Key(&'a str),
+    Blob,
+    Dropped,
+}
+
+impl Only {
+    fn new(read: &Read, names: &Names, field: &str) -> Step<Only> {
+        let text = |template: &Option<Template>| -> Step<Option<String>> {
+            template
+                .as_ref()
+                .map(|t| t.render(str::to_string, |n| value_of(names, n, field)))
+                .transpose()
+        };
+        Ok(Only {
+            prefix: text(&read.prefix)?,
+            blob: text(&read.blob)?,
+        })
+    }
+
+    fn fit<'a>(&self, name: &'a str) -> Fit<'a> {
+        if self.blob.as_deref() == Some(name) {
+            return Fit::Blob;
+        }
+        match &self.prefix {
+            Some(prefix) => name
+                .strip_prefix(prefix.as_str())
+                .map_or(Fit::Dropped, Fit::Key),
+            None if self.blob.is_some() => Fit::Dropped,
+            None => Fit::Key(name),
+        }
+    }
+}
+
+fn rows<'v>(
+    pattern: &'v Pointer,
+    answer: &'v Value,
     field: &str,
-    keys: &mut Keys,
-) -> Step<()> {
+) -> Step<Vec<(Path<'v>, &'v Value)>> {
+    let nothing = "The answer has nothing where this points.";
+    pattern
+        .find(answer)
+        .ok_or_else(|| Stop::shape(field, nothing))
+}
+
+fn collect(read: &Read, answer: &Value, only: &Only, field: &str, keys: &mut Keys) -> Step<()> {
     let Some(pattern) = &read.keys else {
         return Ok(());
     };
-    let rows = pattern.find(answer).ok_or_else(|| {
-        Stop::shape(
-            format!("{field}.keys"),
-            "The answer has nothing where keys points.",
-        )
-    })?;
-    let text = |template: &Option<Template>| -> Step<Option<String>> {
-        template
-            .as_ref()
-            .map(|t| t.render(str::to_string, |n| value_of(names, n, field)))
-            .transpose()
-    };
-    let (prefix, blob) = (text(&read.prefix)?, text(&read.blob)?);
-    for (path, row) in rows {
+    for (path, row) in rows(pattern, answer, &format!("{field}.keys"))? {
         let name = match &read.name {
-            None if path.is_empty() => continue,
-            None => pointer::last(&path),
+            None => path.last(),
             Some(at) => match at.one(row) {
                 Some(Value::String(name)) => name.clone(),
                 _ => {
@@ -501,35 +692,82 @@ fn collect(
                 }
             },
         };
-        let value = read.value.as_ref().map_or(Some(row), |at| at.one(row));
-        if blob.as_ref() == Some(&name) {
-            keys.matched = true;
-            let object = value
-                .and_then(Value::as_str)
-                .and_then(|text| serde_json::from_str::<Value>(text).ok());
-            let Some(Value::Object(object)) = object else {
-                return Err(Stop::shape(
-                    format!("{field}.blob"),
-                    "The secret at blob is not a JSON object of keys.",
-                ));
-            };
-            for (name, value) in &object {
-                keys.add(name, Some(value), field)?;
-            }
-        } else if let Some(rest) = prefix.as_ref().and_then(|p| name.strip_prefix(p.as_str())) {
-            keys.matched = true;
-            keys.add(rest, value, field)?;
-        } else if prefix.is_none() && blob.is_none() {
-            keys.add(&name, value, field)?;
-        }
+        keys.take(read, &name, row, only, field)?;
     }
     Ok(())
 }
 
-fn next_page<'r>(read: &'r Read, answer: &Value) -> Option<(&'r str, String)> {
-    let name = read.next.as_deref()?;
-    let token = answer.get(name)?.as_str()?;
-    (!token.is_empty()).then(|| (name, token.to_string()))
+/// What a match of `each` is called, by the request that reads it and as a key.
+fn item(read: &Read, row: &Value, field: &str) -> Step<String> {
+    let text = read.item.as_ref().map_or(Some(row), |at| at.one(row));
+    let Some(Value::String(text)) = text else {
+        return Err(Stop::shape(
+            field,
+            "An entry of the list has no text where item points.",
+        ));
+    };
+    let item = match &read.after {
+        Some(after) => text.rsplit_once(after.as_str()).map(|(_, item)| item),
+        None => Some(text.as_str()),
+    };
+    let item = item.filter(|item| !item.is_empty());
+    item.map(str::to_string)
+        .ok_or_else(|| Stop::shape(field, "An entry of the list has nothing behind after."))
+}
+
+/// The text at `value`, or `None` when the vendor lists the key without one.
+fn value(read: &Read, name: &str, row: &Value, field: &str) -> Step<Option<String>> {
+    match read.hidden.as_ref().and_then(|at| at.one(row)) {
+        None | Some(Value::Null | Value::Bool(false)) => {}
+        Some(Value::Bool(true)) => return Ok(None),
+        Some(_) => {
+            return Err(Stop::shape(
+                format!("{field}.hidden"),
+                format!(
+                    "{name} is neither hidden nor shown: hidden does not point at true or false."
+                ),
+            ));
+        }
+    }
+    let Some(value) = read.value.as_ref().map_or(Some(row), |at| at.one(row)) else {
+        return Ok(None);
+    };
+    if !read.base64 {
+        return scalar(name, value, field);
+    }
+    let bad = || {
+        Stop::shape(
+            format!("{field}.decode"),
+            format!("{name} is not text in base64."),
+        )
+    };
+    match value {
+        Value::Null => Ok(None),
+        Value::String(text) => {
+            let text = b64::decode(text).and_then(|bytes| String::from_utf8(bytes).ok());
+            text.map(Some).ok_or_else(bad)
+        }
+        _ => Err(bad()),
+    }
+}
+
+/// Listed with no value: null and nested.
+fn scalar(name: &str, value: &Value, field: &str) -> Step<Option<String>> {
+    Ok(match value {
+        Value::String(text) => Some(text.clone()),
+        Value::Bool(b) => Some(b.to_string()),
+        Value::Number(n) if n.is_i64() || n.is_u64() => Some(n.to_string()),
+        // Parsing rewrites it: 1.10 would come back as 1.1.
+        Value::Number(_) => {
+            return Err(
+                Stop::new(Kind::InvalidResponse, format!("{field}.value")).because(
+                    format!("{name} is a number penv cannot copy exactly."),
+                    "Ask the user to store it as text.",
+                ),
+            );
+        }
+        _ => None,
+    })
 }
 
 fn captured(from: &Pointer, answer: &Value, name: &str, field: &str) -> Step<String> {
@@ -545,7 +783,7 @@ fn captured(from: &Pointer, answer: &Value, name: &str, field: &str) -> Step<Str
     }
 }
 
-fn value_of(names: &BTreeMap<String, String>, name: &str, field: &str) -> Step<String> {
+fn value_of(names: &Names, name: &str, field: &str) -> Step<String> {
     names.get(name).cloned().ok_or_else(|| {
         Stop::new(Kind::Invalid, field).because(
             format!("{name} has no value here."),
@@ -555,7 +793,7 @@ fn value_of(names: &BTreeMap<String, String>, name: &str, field: &str) -> Step<S
 }
 
 /// The path and query, with every value encoded for the half it lands in.
-fn target(template: &Template, names: &BTreeMap<String, String>, field: &str) -> Step<String> {
+fn target(template: &Template, names: &Names, field: &str) -> Step<String> {
     let mut out = String::new();
     let mut query = false;
     for part in template.parts() {
@@ -590,7 +828,7 @@ fn target(template: &Template, names: &BTreeMap<String, String>, field: &str) ->
     Ok(out)
 }
 
-fn address(ask: &Ask) -> Step<BTreeMap<String, String>> {
+fn address(ask: &Ask) -> Step<Names> {
     let good = |part: &str| {
         part.starts_with(|c: char| c.is_ascii_alphanumeric())
             && part
@@ -613,16 +851,6 @@ fn address(ask: &Ask) -> Step<BTreeMap<String, String>> {
         ("environment".to_string(), ask.environment.to_string()),
     ]
     .into())
-}
-
-/// One DNS label: a setting never reaches past the suffix the file fixes.
-fn is_label(value: &str) -> bool {
-    (1..=63).contains(&value.len())
-        && !value.starts_with('-')
-        && !value.ends_with('-')
-        && value
-            .bytes()
-            .all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'-')
 }
 
 fn is_identifier(name: &str) -> bool {

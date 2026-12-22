@@ -81,7 +81,7 @@ fn a_missing_field_names_its_table() {
     let run = broken(
         "onepassword",
         TOML,
-        &[("capture = { vault = \"/*/id\" }", "")],
+        &[("capture = { vault_id = \"/*/id\" }", "")],
     );
     at(&run, "field_missing", TOML, "[[read]]");
 }

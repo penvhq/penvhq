@@ -1,6 +1,7 @@
 use std::collections::BTreeMap;
 use std::fmt;
 use std::rc::Rc;
+use std::time::Duration;
 
 use penv_cloud::Revealed;
 use penv_cloud::{Address, Approval, CloudKey, Fetched, Org, Project, PutResult, Requested};
@@ -39,7 +40,9 @@ pub struct Ask<'a> {
 
 pub trait Write {
     fn push(&self, ask: &Ask, keys: &[CloudKey], prune: bool) -> Result<PutResult, Fault>;
-    fn unset(&self, ask: &Ask, key: &CloudKey) -> Result<(), Fault>;
+    /// The vendor's name for the version it wrote, when it has versions.
+    fn set(&self, ask: &Ask, key: &CloudKey) -> Result<Option<String>, Fault>;
+    fn unset(&self, ask: &Ask, key: &CloudKey) -> Result<Option<String>, Fault>;
 }
 
 pub trait Manage {
@@ -69,7 +72,14 @@ pub struct Host {
     pub transport: Rc<dyn Transport>,
 }
 
-/// Sends one request. An implementation follows no redirect.
+/// The largest answer the engine accepts.
+pub const MAX_BODY: usize = 8 * 1024 * 1024;
+/// How long one request may take, from connecting to the last byte.
+pub const TIMEOUT: Duration = Duration::from_secs(30);
+
+/// Sends one request. An implementation follows no redirect, gives up after
+/// [`TIMEOUT`], and stops reading once a body is past [`MAX_BODY`]: it hands over
+/// the `MAX_BODY + 1` bytes it has, which the engine refuses.
 pub trait Transport {
     fn send(&self, request: &Request) -> Result<Response, Unreachable>;
 }
@@ -77,6 +87,8 @@ pub trait Transport {
 pub struct Unreachable;
 
 pub struct Request {
+    /// The `[[read]]` that sends it, from 0.
+    pub step: usize,
     pub method: &'static str,
     pub url: String,
     pub headers: Vec<(String, String)>,
@@ -96,6 +108,7 @@ impl fmt::Debug for Request {
 #[derive(Clone)]
 pub struct Response {
     pub status: u16,
+    pub headers: Vec<(String, String)>,
     pub body: Vec<u8>,
 }
 
@@ -137,12 +150,14 @@ impl Kind {
         }
     }
 
-    pub const OUTCOMES: [Kind; 5] = [
+    /// What a case may expect. `[errors]` maps to all but the last.
+    pub const OUTCOMES: [Kind; 6] = [
         Kind::Auth,
         Kind::Denied,
         Kind::NotFound,
         Kind::RateLimited,
         Kind::Unavailable,
+        Kind::InvalidResponse,
     ];
 
     pub fn outcome(word: &str) -> Option<Kind> {

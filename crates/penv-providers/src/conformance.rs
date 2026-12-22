@@ -7,15 +7,16 @@ use std::hash::{BuildHasher, Hasher, RandomState};
 use std::rc::Rc;
 
 use penv_cloud::api::encode_segment;
+use penv_cloud::b64;
 use penv_cloud::{Address, EnvBody, Fetched, sha256_hex};
 use serde::Serialize;
 use serde_json::{Value, json};
 
-use crate::case::{Case, Exchange, Expect, Planted};
+use crate::case::{Case, Exchange, Expect, Form, Planted};
 use crate::diagnostic::{Diagnostic, Position};
 use crate::engine::Interpreter;
 use crate::folder::Folder;
-use crate::pointer::locate;
+use crate::pointer::{Path, locate};
 use crate::provider::{
     Ask, Fault, Host, Kind, Provider, Request, Response, Transport, Unreachable,
 };
@@ -35,11 +36,28 @@ const REQUIRED: [(&str, &[&str]); 4] = [
     ("unknown_address", &["not_found", "denied"]),
 ];
 
+/// Required when provider.toml uses `next` or `partial`.
+const PAGED: (&str, &[&str]) = ("paged", &[EXPECT_READ]);
+const PARTIAL: (&str, &[&str]) = (
+    "partial",
+    &[
+        "auth",
+        "denied",
+        "not_found",
+        "rate_limited",
+        "unavailable",
+        "invalid_response",
+    ],
+);
+
 #[derive(Debug, Clone, PartialEq, Serialize)]
 pub struct Report {
     pub provider: String,
     pub ok: bool,
+    /// The files under `cases/`.
     pub cases: Count,
+    /// The rules every provider is held to, with no file of their own.
+    pub checks: Count,
     pub diagnostics: Vec<Diagnostic>,
     pub missing: Vec<String>,
     /// Cases with no vendor page behind them.
@@ -49,7 +67,7 @@ pub struct Report {
     pub next: String,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize)]
 pub struct Count {
     pub passed: usize,
     pub failed: usize,
@@ -101,7 +119,8 @@ pub fn run_with(folder: &Folder, seed: u64) -> Report {
             "Write it beside cases/.",
         )]),
     };
-    let (mut passed, mut failed) = (0, broken.len());
+    let mut counts = [Count::default(), Count::default()];
+    counts[0].failed = broken.len();
     let mut required: Vec<&str> = REQUIRED.iter().map(|(name, _)| *name).collect();
     match spec {
         Err(errors) => {
@@ -110,22 +129,24 @@ pub fn run_with(folder: &Folder, seed: u64) -> Report {
         }
         Ok(spec) => {
             if spec.reads.iter().any(|read| read.next.is_some()) {
-                required.push("paged");
+                required.push(PAGED.0);
+            }
+            if spec.reads.iter().any(|read| read.partial.is_some()) {
+                required.push(PARTIAL.0);
             }
             let runner = Runner::new(&spec, &cases, seed);
             // The plain read explains most other failures.
             let mut order: Vec<_> = cases.iter().collect();
             order.sort_by_key(|(name, _)| *name != "read");
-            let mut results: Vec<_> = order
+            let results = order
                 .into_iter()
-                .map(|(name, case)| runner.case(name, case))
-                .collect();
-            results.extend(runner.built_in());
-            for result in results {
+                .map(|(name, case)| (0, runner.case(name, case)));
+            let checks = runner.built_in().into_iter().map(|check| (1, check));
+            for (which, result) in results.chain(checks) {
                 if result.is_empty() {
-                    passed += 1;
+                    counts[which].passed += 1;
                 } else {
-                    failed += 1;
+                    counts[which].failed += 1;
                 }
                 for diagnostic in result {
                     let same = |d: &Diagnostic| {
@@ -164,7 +185,8 @@ pub fn run_with(folder: &Folder, seed: u64) -> Report {
     Report {
         provider: folder.slug.clone(),
         ok: found.is_empty() && missing.is_empty(),
-        cases: Count { passed, failed },
+        cases: counts[0],
+        checks: counts[1],
         diagnostics: found,
         missing,
         assumed: cases
@@ -237,13 +259,16 @@ impl Canaries {
     }
 
     fn planted_in(&self, text: &str) -> Option<&Planted> {
-        let hit = |(_, value): &(&Planted, &String)| text.contains(Canaries::core(value));
+        let hit = |(_, value): &(&Planted, &String)| holds(text, Canaries::core(value));
         self.values.iter().find(hit).map(|(planted, _)| planted)
     }
 
     fn leaked(&self, text: &str) -> bool {
         let mut secret = self.secret.iter();
-        secret.any(|planted| text.contains(Canaries::core(self.of(planted))))
+        secret.any(|planted| {
+            let value = self.of(planted);
+            text.contains(Canaries::core(value)) || text.contains(&b64::encode(value.as_bytes()))
+        })
     }
 
     /// `text` with every value turned back into its placeholder.
@@ -256,6 +281,7 @@ impl Canaries {
                 escaped(&escaped(value)),
                 escaped(value),
                 encode_segment(value),
+                b64::encode(value.as_bytes()),
                 Canaries::core(value).to_string(),
             ] {
                 out = out.replace(&form, &name);
@@ -266,9 +292,20 @@ impl Canaries {
 
     fn render(&self, template: &Template, escape: impl Fn(&str) -> String) -> String {
         let rendered = template.render(str::to_string, |name| {
-            let (planted, json) = Planted::parse(name).ok_or(())?;
-            let value = escape(self.of(&planted));
-            Ok::<_, ()>(if json { escape(&value) } else { value })
+            let (planted, form) = Planted::parse(name).ok_or(())?;
+            let value = planted.first().map_or("", |planted| self.of(planted));
+            Ok::<_, ()>(match form {
+                Form::Text => escape(value),
+                Form::Json => escape(&escape(value)),
+                Form::Base64 => b64::encode(value.as_bytes()),
+                Form::ObjectBase64 => {
+                    let object = planted
+                        .iter()
+                        .map(|p| (p.key().to_string(), self.of(p).into()));
+                    let object = Value::Object(object.collect());
+                    b64::encode(object.to_string().as_bytes())
+                }
+            })
         });
         rendered.unwrap_or_default()
     }
@@ -278,6 +315,12 @@ impl Canaries {
 fn escaped(text: &str) -> String {
     let quoted = Value::from(text).to_string();
     quoted[1..quoted.len() - 1].to_string()
+}
+
+/// Whether `text` has `core` in it, as it is or in base64.
+fn holds(text: &str, core: &str) -> bool {
+    let decoded = || b64::decode(text).and_then(|bytes| String::from_utf8(bytes).ok());
+    text.contains(core) || decoded().is_some_and(|text| text.contains(core))
 }
 
 /// Answers each request with the next recorded exchange, and remembers both.
@@ -299,6 +342,7 @@ impl Transport for Replay {
     fn send(&self, request: &Request) -> Result<Response, Unreachable> {
         let mut sent = self.sent.borrow_mut();
         sent.push(Request {
+            step: request.step,
             method: request.method,
             url: request.url.clone(),
             headers: request.headers.clone(),
@@ -361,7 +405,9 @@ impl<'a> Runner<'a> {
             Expect::Values { .. } => EXPECT_READ,
             Expect::Outcome(kind) => kind.word(),
         };
-        let allowed = REQUIRED.iter().find(|(required, _)| *required == name);
+        let known = [PAGED, PARTIAL];
+        let mut known = REQUIRED.iter().chain(&known);
+        let allowed = known.find(|(required, _)| *required == name);
         if let Some((_, allowed)) = allowed.filter(|(_, allowed)| !allowed.contains(&expected)) {
             found.push(Diagnostic::new(
                 &file,
@@ -381,13 +427,13 @@ impl<'a> Runner<'a> {
                 "Write values = [\"KEY\"], with {{ fake.KEY }} in a response.",
             ));
         }
-        if name == "paged" && case.exchanges.len() < 2 {
+        if name == PARTIAL.0 && case.exchanges.last().is_none_or(|e| e.status != 200) {
             found.push(Diagnostic::new(
                 &file,
                 case.expect_at,
                 "case_invalid",
-                "paged has one exchange, so nothing proves the next page is asked for.",
-                "Add a second [[exchange]] whose body carries the token of the first response.",
+                "partial does not end in a 200, so nothing proves a good status can fail.",
+                "Record the 200 that carries the vendor's per-key errors.",
             ));
         }
 
@@ -396,6 +442,7 @@ impl<'a> Runner<'a> {
             .iter()
             .map(|exchange| Response {
                 status: exchange.status,
+                headers: Vec::new(),
                 body: self
                     .canaries
                     .render(&exchange.response, escaped)
@@ -407,7 +454,7 @@ impl<'a> Runner<'a> {
             .map(|answer| serde_json::from_slice(&answer.body).unwrap_or(Value::Null))
             .collect();
         for (exchange, body) in case.exchanges.iter().zip(&bodies) {
-            if exchange.status < 300 && *body == Value::Null {
+            if exchange.status == 200 && *body == Value::Null {
                 found.push(Diagnostic::new(
                     &file,
                     exchange.at,
@@ -419,12 +466,27 @@ impl<'a> Runner<'a> {
         }
 
         let replay = Replay::new(answers);
-        let result = self.read(&case.at, self.host(replay.clone()));
+        let at = case.address(self.spec.uses("org"));
+        let result = self.read(&at, self.host(replay.clone()));
         let strict = matches!(case.expect, Expect::Values { .. });
         found.extend(self.requests(&file, case, &replay.sent.borrow(), strict));
+        found.extend(self.unlisted(&file, case, &result));
         match (&case.expect, &result) {
-            (Expect::Values { values, unset }, Ok(body)) => {
-                found.extend(self.values(&file, case, &bodies, body, values, unset));
+            (Expect::Values { skipped, .. }, Ok(body)) => {
+                found.extend(self.values(&file, case, &bodies, body));
+                found.extend(self.skipped(&file, case, body, skipped));
+                if name == "read" {
+                    found.extend(self.steered(&at, &replay));
+                }
+                if name == PAGED.0 && !self.paged(&replay.sent.borrow()) {
+                    found.push(Diagnostic::new(
+                        &file,
+                        case.expect_at,
+                        "case_invalid",
+                        "paged asks for no second page, so nothing proves next works.",
+                        "Give the first response a token, and add the [[exchange]] that carries it.",
+                    ));
+                }
             }
             (Expect::Values { values, .. }, Err(fault)) => {
                 let mut diagnostic = self.outcome(fault, EXPECT_READ);
@@ -444,7 +506,7 @@ impl<'a> Runner<'a> {
                     case.expect_at,
                     "outcome_mismatch",
                     format!("The read worked, and the case expects {}.", kind.word()),
-                    "Check the recorded status, or set partial when a good status carries failures.",
+                    "Set partial when a good status carries failures. If the vendor's docs say this read works, the case is wrong: correct its status, response or outcome.",
                 )
                 .evidence(json!({"wanted": kind.word(), "got": EXPECT_READ})),
             ),
@@ -462,9 +524,12 @@ impl<'a> Runner<'a> {
         let words = fault.words.as_ref();
         let field = fault.field.as_deref().unwrap_or_default();
         let fix = match fault.kind {
-            Kind::InvalidResponse => words.map(|w| w.fix.clone()).unwrap_or_default(),
+            Kind::InvalidResponse => {
+                let fix = words.map(|w| w.fix.as_str()).unwrap_or_default();
+                format!("{fix} If they agree, the case is wrong: correct its response or outcome.")
+            }
             _ if fault.status.is_some() => {
-                "Map the vendor's error code under [errors], or correct the recorded status.".into()
+                "Map the vendor's error code under [errors]. If the docs give this outcome, the case is wrong: correct its status or outcome.".into()
             }
             _ => format!("Correct {field}, or the case if the vendor's docs disagree with it."),
         };
@@ -491,9 +556,7 @@ impl<'a> Runner<'a> {
         for (i, request) in sent.iter().enumerate() {
             match case.exchanges.get(i) {
                 Some(exchange) => {
-                    // Only the last step pages, so every other one sends once.
-                    let step = i.min(self.spec.reads.len() - 1);
-                    found.extend(self.request(file, exchange, request, step, strict));
+                    found.extend(self.request(file, exchange, request, strict));
                 }
                 None => found.push(
                     self.in_spec(
@@ -532,15 +595,16 @@ impl<'a> Runner<'a> {
         file: &str,
         exchange: &Exchange,
         request: &Request,
-        step: usize,
         strict: bool,
     ) -> Vec<Diagnostic> {
+        let step = request.step;
         let mut found = Vec::new();
         let wanted = exchange.request.render(encode_literal, |name| {
-            let planted = Planted::parse(name).map(|(planted, _)| planted);
-            planted
-                .map(|p| encode_segment(self.canaries.of(&p)))
-                .ok_or(())
+            let (planted, _) = Planted::parse(name).ok_or(())?;
+            let value = planted
+                .first()
+                .map_or("", |planted| self.canaries.of(planted));
+            Ok::<_, ()>(encode_segment(value))
         });
         let wanted = wanted.unwrap_or_default().replacen("%20", " ", 1);
         let sent = format!("{} {}", request.method, path_of(&request.url));
@@ -679,23 +743,23 @@ impl<'a> Runner<'a> {
             Planted::Decoy(key.into())
         };
         let value = self.canaries.values.get(&planted)?;
-        let hit = |(i, body)| Some((i, locate(body, Canaries::core(value))?));
+        let hit = |(i, body)| Some((i, locate(body, &|text| holds(text, Canaries::core(value)))?));
         bodies.iter().enumerate().find_map(hit)
     }
 
-    fn values(
-        &self,
-        file: &str,
-        case: &Case,
-        bodies: &[Value],
-        body: &EnvBody,
-        values: &[String],
-        unset: &[String],
-    ) -> Vec<Diagnostic> {
+    fn values(&self, file: &str, case: &Case, bodies: &[Value], body: &EnvBody) -> Vec<Diagnostic> {
         let mut found = Vec::new();
+        let Expect::Values { values, unset, .. } = &case.expect else {
+            return found;
+        };
         let step = self.spec.reads.len().saturating_sub(1);
         let read = &self.spec.reads[step];
         let field = |name: &str| format!("read.{step}.{name}");
+        let name_field = match step.checked_sub(1) {
+            Some(list) if read.keys.is_none() => format!("read.{list}.item"),
+            _ if read.name.is_some() => field("name"),
+            _ => field("keys"),
+        };
         let value_field = if read.value.is_some() {
             field("value")
         } else {
@@ -703,9 +767,12 @@ impl<'a> Runner<'a> {
         };
         // The fix, when the fake sits inside something `keys` matches.
         let repair = |at: &(usize, String)| -> Option<String> {
-            let rows = read.keys.as_ref()?.find(&bodies[at.0])?;
+            let rows = match &read.keys {
+                Some(keys) => keys.find(&bodies[at.0])?,
+                None => vec![(Path::default(), &bodies[at.0])],
+            };
             rows.iter().find_map(|(row, _)| {
-                let rest = at.1.strip_prefix(row.as_str())?;
+                let rest = at.1.strip_prefix(row.to_string().as_str())?;
                 match rest {
                     "" => Some("Remove value.".to_string()),
                     rest => rest
@@ -743,6 +810,17 @@ impl<'a> Runner<'a> {
                             .evidence(json!({"key": key, "read": from, "found": pointer})),
                         );
                     }
+                    Some(planted) if !got.contains(Canaries::core(self.canaries.of(planted))) => {
+                        found.push(
+                            self.in_spec(
+                                &value_field,
+                                "value_altered",
+                                format!("{key} came back still in base64."),
+                                "Add decode = \"base64\" beside value.".into(),
+                            )
+                            .evidence(json!({"key": key, "found": pointer})),
+                        );
+                    }
                     Some(_) => found.push(
                         Diagnostic::new(
                             file,
@@ -777,13 +855,12 @@ impl<'a> Runner<'a> {
                     .evidence(json!({"key": key, "found": pointer})),
                 ),
                 None if at.is_some() => {
-                    let field = if read.name.is_some() { field("name") } else { field("keys") };
                     found.push(
                         self.in_spec(
-                            &field,
+                            &name_field,
                             "value_missing",
                             format!("{key} is in the response, and the read did not list it."),
-                            "Point keys, name and value at the vendor's fields.".into(),
+                            "Point keys and name, or each and item, at the vendor's fields.".into(),
                         )
                         .evidence(json!({"key": key, "found": pointer})),
                     );
@@ -812,10 +889,10 @@ impl<'a> Runner<'a> {
                 ),
                 None => found.push(
                     self.in_spec(
-                        &field("keys"),
+                        &name_field,
                         "value_missing",
                         format!("{key} is expected with no value, and the read did not list it."),
-                        "Point keys and name at the vendor's list.".into(),
+                        "Point keys and name, or each and item, at the vendor's list.".into(),
                     )
                     .evidence(json!({"key": key})),
                 ),
@@ -844,17 +921,111 @@ impl<'a> Runner<'a> {
             );
         }
         if body.skipped.iter().any(|name| self.canaries.leaked(name)) {
-            let field = if read.name.is_some() {
-                field("name")
-            } else {
-                field("keys")
-            };
             found.push(self.leak(
-                &field,
+                &name_field,
                 "A value is read as a key's name, and names are shown.",
             ));
         }
         found
+    }
+
+    /// A fake is a value the read must return. One it may leave behind is a decoy.
+    fn unlisted(
+        &self,
+        file: &str,
+        case: &Case,
+        result: &Result<EnvBody, Fault>,
+    ) -> Vec<Diagnostic> {
+        let values = match &case.expect {
+            Expect::Values { values, .. } => values.as_slice(),
+            Expect::Outcome(_) => &[],
+        };
+        let read = |key: &String| {
+            let keys = result.iter().flat_map(|body| &body.keys);
+            keys.into_iter().any(|k| k.name == *key)
+        };
+        let lost = case.answered().into_iter();
+        // One that was read is reported as unexpected already.
+        lost.filter(|key| !values.contains(key) && !read(key))
+            .map(|key| {
+                Diagnostic::new(
+                    file,
+                    self.key_line(case, &key),
+                    "case_invalid",
+                    format!("{key} is planted as a fake, and values does not list it."),
+                    format!(
+                        "Add {key} to values, or write {{{{ decoy.{key} }}}} if the read must not return it."
+                    ),
+                )
+                .evidence(json!({"key": key}))
+            })
+            .collect()
+    }
+
+    /// A name penv leaves out is a key the person does not get, so a case says so.
+    fn skipped(
+        &self,
+        file: &str,
+        case: &Case,
+        body: &EnvBody,
+        wanted: &[String],
+    ) -> Vec<Diagnostic> {
+        let report = |name: &String, code, message: String, fix: &str| {
+            let name = self.canaries.hide(name);
+            Diagnostic::new(file, case.expect_at, code, format!("{name} {message}"), fix)
+                .evidence(json!({"key": name}))
+        };
+        let extra = body.skipped.iter().filter(|name| !wanted.contains(name));
+        let extra = extra.map(|name| {
+            report(
+                name,
+                "value_unexpected",
+                "is not a variable name, so penv skips it, and the case does not say so.".into(),
+                "Add it to skipped, or narrow keys if the vendor's row is not a key.",
+            )
+        });
+        let absent = wanted.iter().filter(|name| !body.skipped.contains(name));
+        let absent = absent.map(|name| {
+            report(
+                name,
+                "value_missing",
+                "is expected in skipped, and the read did not skip it.".into(),
+                "Correct skipped, or point keys and name at the vendor's list.",
+            )
+        });
+        extra.chain(absent).collect()
+    }
+
+    /// The same answers at another address must not be the same read.
+    fn steered(&self, at: &Address, first: &Replay) -> Vec<Diagnostic> {
+        let line = |r: &Request| (r.url.clone(), r.headers.clone(), r.body.clone());
+        let lines = |replay: &Replay| replay.sent.borrow().iter().map(line).collect::<Vec<_>>();
+        let mut found = Vec::new();
+        for part in ["project", "environment"] {
+            let mut other = at.clone();
+            match part {
+                "project" => other.project.push_str("-2"),
+                _ => other.environment.push_str("-2"),
+            }
+            let replay = Replay::new(first.answers.clone());
+            let result = self.read(&other, self.host(replay.clone()));
+            if result.is_ok() && lines(&replay) == lines(first) {
+                found.push(self.in_spec(
+                    "read",
+                    "address_ignored",
+                    format!("Another {part} sends the same requests and reads the same keys."),
+                    format!("Put {{{{ {part} }}}} where the vendor chooses what to return."),
+                ));
+            }
+        }
+        found
+    }
+
+    /// Whether a `[[read]]` that pages was sent twice.
+    fn paged(&self, sent: &[Request]) -> bool {
+        let mut reads = self.spec.reads.iter().enumerate();
+        reads
+            .any(|(i, read)| read.next.is_some() && sent.iter().filter(|r| r.step == i).count() > 1)
     }
 
     fn literal(&self, file: &str, case: &Case, key: &str) -> Diagnostic {
@@ -888,10 +1059,12 @@ impl<'a> Runner<'a> {
 
     /// What no author writes: the rules every provider keeps.
     fn built_in(&self) -> Vec<Vec<Diagnostic>> {
-        let at = Address::new("acme", "api", "production");
+        let org = if self.spec.uses("org") { "acme" } else { "" };
+        let at = Address::new(org, "api", "production");
         let answer = |status, body: &str| {
             Replay::new(vec![Response {
                 status,
+                headers: Vec::new(),
                 body: body.as_bytes().to_vec(),
             }])
         };
@@ -985,7 +1158,9 @@ impl<'a> Runner<'a> {
 }
 
 fn locate_exact(bodies: &[Value], value: &str) -> Option<String> {
-    bodies.iter().find_map(|body| locate(body, value))
+    bodies
+        .iter()
+        .find_map(|body| locate(body, &|text| holds(text, value)))
 }
 
 /// The path and query of a URL.

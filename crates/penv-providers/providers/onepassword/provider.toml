@@ -11,14 +11,15 @@ env = "OP_CONNECT_HOST"
 
 [[read]]  # org = vault name
 request = 'GET /v1/vaults?filter=name eq "{{ org }}"'
-capture = { vault = "/*/id" }  # exactly one match, or the read fails
+capture = { vault_id = "/*/id" }  # exactly one match, or the read fails
 
 [[read]]  # item title = project/environment
-request = 'GET /v1/vaults/{{ vault }}/items?filter=title eq "{{ project }}/{{ environment }}"'
-capture = { item = "/*/id" }
+request = 'GET /v1/vaults/{{ vault_id }}/items?filter=title eq "{{ project }}/{{ environment }}"'
+capture = { item_id = "/*/id" }
 
 [[read]]
-request = "GET /v1/vaults/{{ vault }}/items/{{ item }}"
+request = "GET /v1/vaults/{{ vault_id }}/items/{{ item_id }}"
 keys = "/fields/*"
 name = "/label"
 value = "/value"
+next = "none"

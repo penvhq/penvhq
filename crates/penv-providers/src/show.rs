@@ -25,6 +25,8 @@ pub struct Shown {
 pub struct Needed {
     pub env: String,
     pub optional: bool,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub default: Option<String>,
     pub present: bool,
 }
 
@@ -34,6 +36,7 @@ pub fn show(spec: &Spec, present: impl Fn(&str) -> bool) -> Shown {
             .map(|var| Needed {
                 env: var.env.clone(),
                 optional: var.optional,
+                default: var.default.clone(),
                 present: present(&var.env),
             })
             .collect()
@@ -42,7 +45,7 @@ pub fn show(spec: &Spec, present: impl Fn(&str) -> bool) -> Shown {
     let missing: Vec<_> = credentials
         .iter()
         .chain(&settings)
-        .filter(|var| !var.optional && !var.present)
+        .filter(|var| !var.optional && var.default.is_none() && !var.present)
         .map(|var| var.env.as_str())
         .collect();
     let at = if spec.uses("org") {
@@ -52,7 +55,8 @@ pub fn show(spec: &Spec, present: impl Fn(&str) -> bool) -> Shown {
     };
     let schema_line = format!("# @penv={}:{at}", spec.slug);
     let next = if missing.is_empty() {
-        "Every variable is set. The penv binary does not read from this provider yet.".into()
+        "Every variable it needs is set. The penv binary does not read from this provider yet."
+            .into()
     } else {
         format!(
             "Ask the user to set {} in the shell that starts you.",

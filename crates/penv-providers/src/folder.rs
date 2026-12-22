@@ -54,6 +54,7 @@ env = "{env}_TOKEN"
 [[read]]
 request = "GET /v1/secrets?project={{{{ project }}}}&environment={{{{ environment }}}}"
 keys = "/secrets/*"
+next = "none"
 "#
     );
     let request = "GET /v1/secrets?project=api&environment=production";

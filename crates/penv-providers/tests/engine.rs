@@ -24,6 +24,7 @@ impl Transport for Canned {
         let (status, body) = &self.answers[(urls.len() - 1).min(last)];
         Ok(Response {
             status: *status,
+            headers: Vec::new(),
             body: body.clone().into_bytes(),
         })
     }
@@ -80,8 +81,8 @@ fn vault(addr: &str) -> Vec<(&str, &str)> {
 }
 
 #[test]
-fn scalars_become_text_and_a_number_that_lost_digits_is_refused() {
-    let body = r#"{"data": {"data": {"A": 4000, "B": true, "C": 1.5, "D": null, "E": [1], "F": "", "not a key": "x"}}}"#;
+fn scalars_become_text_and_a_number_that_would_change_is_refused() {
+    let body = r#"{"data": {"data": {"A": 4000, "B": true, "D": null, "E": [1], "F": "", "not a key": "x"}}}"#;
     let keys = read(
         "vault",
         &vault("https://v.example"),
@@ -94,20 +95,21 @@ fn scalars_become_text_and_a_number_that_lost_digits_is_refused() {
         [
             text("A", Some("4000")),
             text("B", Some("true")),
-            text("C", Some("1.5")),
             text("D", None),
             text("E", None),
             text("F", Some("")),
         ]
     );
-    let body = r#"{"data": {"data": {"A": 123456789012345678901234567890}}}"#;
-    let fault = read(
-        "vault",
-        &vault("https://v.example"),
-        ("kv", "api", "dev"),
-        &canned(&[(200, body)]),
-    );
-    assert_eq!(fault.unwrap_err().kind, Kind::InvalidResponse);
+    for number in ["123456789012345678901234567890", "1.10", "1e3"] {
+        let body = format!(r#"{{"data": {{"data": {{"A": {number}}}}}}}"#);
+        let fault = read(
+            "vault",
+            &vault("https://v.example"),
+            ("kv", "api", "dev"),
+            &canned(&[(200, &body)]),
+        );
+        assert_eq!(fault.unwrap_err().kind, Kind::InvalidResponse, "{number}");
+    }
 }
 
 #[test]

@@ -16,3 +16,4 @@ optional = true
 [[read]]  # org = KV v2 mount
 request = "GET /v1/{{ org }}/data/{{ project }}/{{ environment }}"
 keys = "/data/data/*"
+next = "none"

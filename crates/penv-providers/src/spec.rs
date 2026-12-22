@@ -1,6 +1,7 @@
 use std::collections::BTreeMap;
 
 use penv_cloud::api::checked_base_url;
+use penv_cloud::sha256_hex;
 use serde_json::{Map, Number, Value};
 use toml::de::{DeTable, DeValue};
 
@@ -26,8 +27,53 @@ const TOP: &[&str] = &[
     "errors",
 ];
 const READ: &[&str] = &[
-    "request", "body", "next", "partial", "keys", "name", "value", "capture", "prefix", "blob",
+    "request", "body", "capture", "each", "item", "after", "keys", "name", "value", "hidden",
+    "decode", "prefix", "blob", "next", "partial",
 ];
+/// The name a `[[read]]` after `each` calls its match by.
+pub const ITEM: &str = "item";
+const NEXT: &str = "Write next = \"none\" when one answer holds everything, or next = { token = \"/nextToken\", query = \"pageToken\" }, with body in place of query when the token goes in the body.";
+
+/// What one `[[read]]` is for, which decides the fields it takes.
+#[derive(Clone, Copy, PartialEq)]
+enum Role {
+    /// Finds one id.
+    Capture,
+    /// Lists what the last one asks for, one request each.
+    Each,
+    /// The last: every key in one list.
+    Keys,
+    /// The last, after `each`: one key.
+    Item,
+}
+
+impl Role {
+    fn takes(self) -> &'static [&'static str] {
+        match self {
+            Role::Capture => &["request", "body", "capture"],
+            Role::Each => &[
+                "request", "body", "each", "item", "after", "next", "partial",
+            ],
+            Role::Keys => &[
+                "request", "body", "keys", "name", "value", "hidden", "decode", "prefix", "blob",
+                "next", "partial",
+            ],
+            Role::Item => &[
+                "request", "body", "value", "hidden", "decode", "prefix", "blob", "partial",
+            ],
+        }
+    }
+
+    fn what(self) -> &'static str {
+        match self {
+            Role::Capture => "A [[read]] that finds an id",
+            Role::Each => "A [[read]] with each",
+            Role::Keys => "The last [[read]]",
+            Role::Item => "A [[read]] after each, which reads one key,",
+        }
+    }
+}
+
 /// What the transport or the signer writes.
 const RESERVED_HEADERS: [&str; 5] = [
     "host",
@@ -51,6 +97,8 @@ pub struct Spec {
     pub reads: Vec<Read>,
     pub error_code: Option<Pointer>,
     pub errors: BTreeMap<String, Kind>,
+    /// Of the file's text, so a changed definition is another provider.
+    pub digest: String,
     marks: BTreeMap<String, Position>,
 }
 
@@ -60,6 +108,7 @@ pub struct Var {
     pub name: String,
     pub env: String,
     pub optional: bool,
+    pub default: Option<String>,
 }
 
 #[derive(Debug, Clone)]
@@ -67,14 +116,33 @@ pub struct Read {
     pub method: &'static str,
     pub target: Template,
     pub body: Option<Body>,
-    pub next: Option<String>,
+    /// `None`: one answer holds everything.
+    pub next: Option<Page>,
     pub partial: Option<Pointer>,
+    pub each: Option<Pointer>,
+    pub item: Option<Pointer>,
+    pub after: Option<String>,
     pub keys: Option<Pointer>,
     pub name: Option<Pointer>,
     pub value: Option<Pointer>,
+    pub hidden: Option<Pointer>,
+    pub base64: bool,
     pub capture: Vec<(String, Pointer)>,
     pub prefix: Option<Template>,
     pub blob: Option<Template>,
+}
+
+/// Where an answer holds the next page's token, and where the next request takes it.
+#[derive(Debug, Clone)]
+pub struct Page {
+    pub token: Pointer,
+    pub into: Carry,
+}
+
+#[derive(Debug, Clone)]
+pub enum Carry {
+    Body(String),
+    Query(String),
 }
 
 #[derive(Debug, Clone)]
@@ -175,6 +243,21 @@ impl Spec {
             || (self.headers.iter()).any(|(_, value)| value.names().any(|n| n == name))
     }
 
+    /// Whether this part of the address always reaches the read. A header an
+    /// unset optional setting would leave out does not count.
+    fn steers(&self, part: &str) -> bool {
+        let optional = |name: &str| self.vars().any(|v| v.optional && v.name == name);
+        self.use_of(part).is_some()
+            || self
+                .headers
+                .iter()
+                .any(|(_, value)| value.names().any(|n| n == part) && !value.names().any(optional))
+    }
+
+    pub fn vars(&self) -> impl Iterator<Item = &Var> {
+        self.credentials.iter().chain(&self.settings)
+    }
+
     pub fn url_setting(&self) -> Option<&str> {
         match self.url.parts() {
             [Part::Name(name)] => Some(name),
@@ -259,12 +342,16 @@ impl<'a> Loader<'a> {
                 "Add [credential.token] with env = \"VENDOR_TOKEN\".",
             );
         }
+        self.shared_env(&credentials, &settings);
         let reads = self.reads(root);
         let (error_code, errors) = self.errors(root);
+        let url = url?;
+        self.defaults(root, &url, sign.is_some(), &settings);
         Some(Spec {
             slug: slug?,
             name: name?,
-            url: url?,
+            url,
+            digest: sha256_hex(self.reader.text.as_bytes()),
             headers,
             sign,
             credentials,
@@ -274,6 +361,53 @@ impl<'a> Loader<'a> {
             errors,
             marks: BTreeMap::new(),
         })
+    }
+
+    /// One variable cannot be both secret and safe to put in a URL.
+    fn shared_env(&mut self, credentials: &[Var], settings: &[Var]) {
+        let mut seen: BTreeMap<&str, String> = BTreeMap::new();
+        for (section, vars) in [("credential", credentials), ("setting", settings)] {
+            for var in vars {
+                let field = format!("{section}.{}", var.name);
+                if let Some(other) = seen.insert(&var.env, field.clone()) {
+                    let at = self.position(&field);
+                    self.reader.report(
+                        at,
+                        "field_invalid",
+                        format!("{field} and {other} both read {}.", var.env),
+                        "Declare each variable once: under [credential.x] if it is secret.",
+                    );
+                }
+            }
+        }
+    }
+
+    /// A default obeys the rules its variable would.
+    fn defaults(&mut self, root: &DeTable, url: &Template, signed: bool, settings: &[Var]) {
+        for var in settings {
+            let Some(value) = &var.default else { continue };
+            let whole = matches!(url.parts(), [Part::Name(name)] if *name == var.name);
+            let label = url.names().any(|n| n == var.name) || (signed && var.name == "region");
+            let (good, fix) = if whole {
+                let good = value.starts_with("https://") && plain_url(value).is_some();
+                (
+                    good,
+                    "Write https://api.vendor.com, with nothing after the path.",
+                )
+            } else if label {
+                (
+                    is_label(value),
+                    "Write one part of a host name, such as us-east-1.",
+                )
+            } else {
+                (!value.chars().any(char::is_control), "Write plain text.")
+            };
+            if !good {
+                let node = &root["setting"].get_ref()[var.name.as_str()].get_ref()["default"];
+                self.reader
+                    .invalid(node, "default is not a value this setting may have.", fix);
+            }
+        }
     }
 
     fn slug(&mut self, slug: &str, folder: &str, node: &Node) {
@@ -378,6 +512,17 @@ impl<'a> Loader<'a> {
         for (key, node) in table {
             let name = key.get_ref().to_string();
             let lower = name.to_ascii_lowercase();
+            if out
+                .iter()
+                .any(|(n, _): &(String, _)| n.eq_ignore_ascii_case(&name))
+            {
+                self.reader.invalid(
+                    node,
+                    format!("{name} is written twice: a header's name has no case."),
+                    "Keep one.",
+                );
+                continue;
+            }
             let owned = signed && sigv4::OWNED.contains(&lower.as_str());
             let shaped = !name.is_empty()
                 && name
@@ -424,18 +569,22 @@ impl<'a> Loader<'a> {
             let name = key.get_ref().to_string();
             let what = format!("{section}.{name}");
             let at = self.reader.at(&key.span());
-            if !is_name(&name) || ADDRESS.contains(&name.as_str()) {
+            if !is_name(&name) {
                 self.reader.report(
                     at,
                     "field_invalid",
                     format!("{what} is not a name a placeholder can use."),
-                    "Use lowercase letters, digits and _, and not org, project or environment.",
+                    "Use lowercase letters, digits and _, and not org, project, environment or item.",
                 );
             }
             let Some(table) = self.reader.table(node, &what) else {
                 continue;
             };
-            self.reader.known(table, &what, &["env", "optional"]);
+            let fields: &[&str] = match section {
+                "setting" => &["env", "optional", "default"],
+                _ => &["env", "optional"],
+            };
+            self.reader.known(table, &what, fields);
             let optional = match table.get("optional").map(|n| (n, n.get_ref().as_bool())) {
                 None => false,
                 Some((_, Some(optional))) => optional,
@@ -445,6 +594,19 @@ impl<'a> Loader<'a> {
                     false
                 }
             };
+            let default = table.get("default").filter(|_| section == "setting");
+            let default = default.and_then(|node| {
+                let value = self.reader.string(node, "default")?;
+                self.reader.literal(node, "default", &value);
+                if optional {
+                    self.reader.invalid(
+                        node,
+                        "A setting with a default is never missing.",
+                        "Remove optional, or default.",
+                    );
+                }
+                Some(value)
+            });
             let env = self
                 .reader
                 .required(table, "env", at, "Write env = \"VENDOR_TOKEN\".");
@@ -465,6 +627,7 @@ impl<'a> Loader<'a> {
                 name,
                 env,
                 optional,
+                default,
             });
         }
         out
@@ -488,7 +651,10 @@ impl<'a> Loader<'a> {
             );
             return Vec::new();
         };
-        let last = steps.len().saturating_sub(1);
+        let has = |i: usize, field: &str| {
+            let table = steps.get(i).and_then(|node| node.get_ref().as_table());
+            table.is_some_and(|table| table.contains_key(field))
+        };
         let mut out = Vec::new();
         for (i, node) in steps.iter().enumerate() {
             let Some(table) = self.reader.table(node, "read") else {
@@ -497,12 +663,25 @@ impl<'a> Loader<'a> {
             self.mark(format!("read.{i}"), node);
             self.mark_all(table, &format!("read.{i}."));
             self.reader.known(table, "[[read]]", READ);
-            out.extend(self.read(table, self.reader.at(&node.span()), i == last));
+            let role = match (i + 1 == steps.len(), i > 0 && has(i - 1, "each")) {
+                (true, true) => Role::Item,
+                (true, false) => Role::Keys,
+                _ if table.contains_key("each") => Role::Each,
+                _ => Role::Capture,
+            };
+            if role == Role::Each && i + 2 != steps.len() {
+                self.reader.invalid(
+                    &table["each"],
+                    "each is followed by exactly one [[read]].",
+                    "Put it on the [[read]] before the last.",
+                );
+            }
+            out.extend(self.read(table, self.reader.at(&node.span()), role));
         }
         out
     }
 
-    fn read(&mut self, table: &DeTable<'a>, at: Position, last: bool) -> Option<Read> {
+    fn read(&mut self, table: &DeTable<'a>, at: Position, role: Role) -> Option<Read> {
         let request = match table.get("request") {
             Some(node) => self.reader.template(node, "request").and_then(|request| {
                 let split = split_method(&request);
@@ -523,75 +702,142 @@ impl<'a> Loader<'a> {
         };
         let body = table.get("body").and_then(|node| self.body(node));
 
-        for field in ["next", "partial", "name", "value", "prefix", "blob"] {
-            if let Some(node) = table.get(field).filter(|_| !table.contains_key("keys")) {
+        for field in READ.iter().filter(|field| !role.takes().contains(field)) {
+            if let Some(node) = table.get(*field) {
                 self.reader.invalid(
                     node,
-                    format!("{field} needs keys in the same [[read]]."),
-                    "Move it to the [[read]] that has keys.",
+                    format!("{} does not take {field}.", role.what()),
+                    format!("It takes: {}.", role.takes().join(", ")),
                 );
             }
         }
-        if last && !table.contains_key("keys") {
-            self.reader.missing(
-                at,
-                "keys",
-                "The last [[read]] names what holds the values: keys = \"/secrets/*\".",
-            );
-        }
-        if !last && !table.contains_key("capture") {
-            self.reader.missing(
-                at,
+        let needs: &[(&str, &str)] = match role {
+            Role::Capture => &[(
                 "capture",
-                "A [[read]] before the last finds an id: capture = { vault = \"/*/id\" }.",
-            );
-        }
-        if let Some(node) = table.get("keys").filter(|_| !last) {
-            self.reader.invalid(
-                node,
-                "Only the last [[read]] may have keys.",
-                "Move it to the last [[read]].",
-            );
+                "A [[read]] before the last finds an id, capture = { vault = \"/*/id\" }, or lists what to read one by one, each = \"/secrets/*\".",
+            )],
+            Role::Each => &[("next", NEXT)],
+            Role::Keys => &[
+                (
+                    "keys",
+                    "The last [[read]] names what holds the values: keys = \"/secrets/*\".",
+                ),
+                ("next", NEXT),
+            ],
+            Role::Item => &[(
+                "value",
+                "Point at the one value in the answer: value = \"/payload/data\".",
+            )],
+        };
+        for (field, fix) in needs {
+            if !table.contains_key(*field) {
+                self.reader.missing(at, field, fix);
+            }
         }
 
         let keys = self.pointer(table, "keys", true);
-        if let Some(node) = table.get("keys")
-            && keys.as_ref().is_some_and(|keys| !keys.ends_in_star())
-        {
-            self.reader.invalid(
-                node,
-                "keys names one place, not every key in it.",
-                "End it in /*, as in /secrets/*.",
-            );
-        }
-        let next = self.pointer(table, "next", false).and_then(|pointer| {
-            let name = pointer.top_level().map(str::to_string);
-            if name.is_none() || !matches!(body, Some(Body::Map(_))) {
+        let each = self.pointer(table, "each", true);
+        for (field, pointer) in [("keys", &keys), ("each", &each)] {
+            if pointer.as_ref().is_some_and(|p| !p.ends_in_star()) {
                 self.reader.invalid(
-                    &table["next"],
-                    "next is not a top-level member of a response to a request with a body.",
-                    "penv copies it into the next body under the same name. For other paging, stop and report it.",
+                    &table[field],
+                    format!("{field} names one place, not every entry in it."),
+                    "End it in /*, as in /secrets/*.",
                 );
             }
-            name
-        });
+        }
         let capture = table
             .get("capture")
             .map(|node| self.captures(node))
             .unwrap_or_default();
+        let base64 = match table.get("decode").map(|n| (n, n.get_ref().as_str())) {
+            None => false,
+            Some((_, Some("base64"))) => true,
+            Some((node, _)) => {
+                self.reader.invalid(
+                    node,
+                    "decode is not an encoding penv has.",
+                    "Write decode = \"base64\", the only one.",
+                );
+                false
+            }
+        };
+        let after = table
+            .get("after")
+            .and_then(|node| self.reader.string(node, "after"));
         let (method, target) = request?;
+        let next = table
+            .get("next")
+            .and_then(|node| self.next(node, &target, body.as_ref()));
         Some(Read {
             method,
             target,
             next,
             partial: self.pointer(table, "partial", true),
+            each,
+            item: self.pointer(table, "item", false),
+            after,
             keys,
             name: self.pointer(table, "name", false),
             value: self.pointer(table, "value", false),
+            hidden: self.pointer(table, "hidden", false),
+            base64,
             capture,
             prefix: self.template(table, "prefix"),
             blob: self.template(table, "blob"),
             body,
+        })
+    }
+
+    fn next(&mut self, node: &Node<'a>, target: &Template, body: Option<&Body>) -> Option<Page> {
+        if node.get_ref().as_str() == Some("none") {
+            return None;
+        }
+        let Some(table) = node.get_ref().as_table() else {
+            self.reader
+                .invalid(node, "next does not say how the list pages.", NEXT);
+            return None;
+        };
+        self.reader
+            .known(table, "next", &["token", "body", "query"]);
+        let token = self.pointer(table, "token", false);
+        let into = match (table.get("body"), table.get("query")) {
+            (Some(into), None) => {
+                if !matches!(body, Some(Body::Map(_))) {
+                    self.reader.invalid(
+                        into,
+                        "next puts the token in a body, and this request has none.",
+                        "Add body, or write query.",
+                    );
+                }
+                Carry::Body(self.reader.string(into, "body")?)
+            }
+            (None, Some(into)) => {
+                let name = self.reader.string(into, "query")?;
+                let source = target.source();
+                let query = source.split_once('?').map_or("", |(_, query)| query);
+                let mut names = query.split('&').filter_map(|pair| pair.split('=').next());
+                if names.any(|n| n == name) {
+                    self.reader.invalid(
+                        into,
+                        "The request already has this query parameter.",
+                        "Remove it from request: the first page is asked for without a token.",
+                    );
+                }
+                Carry::Query(name)
+            }
+            _ => {
+                self.reader
+                    .invalid(node, "next wants token, and either body or query.", NEXT);
+                return None;
+            }
+        };
+        if token.is_none() && !table.contains_key("token") {
+            self.reader.invalid(node, "next has no token.", NEXT);
+        }
+        Some(Page {
+            token: token?,
+            into,
         })
     }
 
@@ -605,7 +851,7 @@ impl<'a> Loader<'a> {
         if pointer.has_star() && !stars {
             self.reader.invalid(
                 node,
-                format!("{field} is read inside each match of keys and takes no *."),
+                format!("{field} points at one place and takes no *."),
                 format!("Write {field} = \"/member\"."),
             );
         }
@@ -619,11 +865,11 @@ impl<'a> Loader<'a> {
         let mut out = Vec::new();
         for (key, node) in table {
             let name = key.get_ref().to_string();
-            if !is_name(&name) || ADDRESS.contains(&name.as_str()) {
+            if !is_name(&name) {
                 self.reader.invalid(
                     node,
                     format!("{name} is not a name a placeholder can use."),
-                    "Use lowercase letters, digits and _, and not org, project or environment.",
+                    "Use lowercase letters, digits and _, and not org, project, environment or item.",
                 );
             }
             if let Some(pointer) = self.reader.pointer(node, &name) {
@@ -694,13 +940,13 @@ impl<'a> Loader<'a> {
                 continue;
             }
             match node.get_ref().as_str().and_then(Kind::outcome) {
-                Some(kind) => {
+                Some(kind) if kind != Kind::InvalidResponse => {
                     errors.insert(vendor, kind);
                 }
-                None => self.reader.invalid(
+                _ => self.reader.invalid(
                     node,
                     format!("{vendor} does not map to an outcome."),
-                    format!("Use one of: {}.", outcomes()),
+                    format!("Use one of: {}.", outcomes(&Kind::OUTCOMES[..5])),
                 ),
             }
         }
@@ -754,14 +1000,47 @@ impl<'a> Loader<'a> {
             for (field, templates) in fields {
                 for name in templates.into_iter().flat_map(Template::names) {
                     used.push(name.to_string());
+                    // An item is matched against prefix and blob before it is asked for.
+                    let early = name == ITEM && ["prefix", "blob"].contains(&field);
+                    let is = known.get(name).filter(|_| !early);
                     let field = format!("read.{i}.{field}");
-                    self.placed(&field, name, known.get(name), Place::Request);
+                    self.placed(&field, name, is, Place::Request);
                 }
             }
             for (name, _) in &read.capture {
                 if known.insert(name, Name::Capture).is_some() {
                     self.taken(&format!("read.{i}.capture"), name);
                 }
+            }
+            if read.each.is_some() {
+                known.insert(ITEM, Name::Capture);
+            }
+        }
+
+        for (i, read) in spec.reads.iter().enumerate() {
+            if read.each.is_some() && !used.iter().any(|name| name == ITEM) {
+                let at = self.position(&format!("read.{i}.each"));
+                self.reader.report(
+                    at,
+                    "unknown_name",
+                    "The [[read]] after each does not use {{ item }}.",
+                    "Put {{ item }} in its request.",
+                );
+            }
+        }
+        // A misspelt {{ project }} is reported once, as what it is.
+        let typo = self.reader.found.iter().any(|d| d.code == "unknown_name");
+        for part in ["project", "environment"] {
+            if !typo && !spec.reads.is_empty() && !spec.steers(part) {
+                let at = self.position("read.0");
+                self.reader.report(
+                    at,
+                    "unknown_name",
+                    format!(
+                        "Nothing uses {{{{ {part} }}}}, so every {part} would read the same keys."
+                    ),
+                    format!("Put {{{{ {part} }}}} in request, body, prefix or blob."),
+                );
             }
         }
 
@@ -846,8 +1125,12 @@ enum Place {
     Request,
 }
 
-pub fn outcomes() -> String {
-    Kind::OUTCOMES.map(Kind::word).join(", ")
+pub fn outcomes(kinds: &[Kind]) -> String {
+    kinds
+        .iter()
+        .map(|k| k.word())
+        .collect::<Vec<_>>()
+        .join(", ")
 }
 
 /// `GET /path` as the method and the target after it.
@@ -866,8 +1149,27 @@ fn split_method(request: &Template) -> Option<(&'static str, Template)> {
 }
 
 fn is_name(name: &str) -> bool {
-    name.starts_with(|c: char| c.is_ascii_lowercase())
+    !ADDRESS.contains(&name)
+        && name != ITEM
+        && name.starts_with(|c: char| c.is_ascii_lowercase())
         && name
             .chars()
             .all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '_')
+}
+
+/// One DNS label: a setting never reaches past the suffix the file fixes.
+pub fn is_label(value: &str) -> bool {
+    (1..=63).contains(&value.len())
+        && !value.starts_with('-')
+        && !value.ends_with('-')
+        && value
+            .bytes()
+            .all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'-')
+}
+
+/// A root a credential may go to, without its last slash.
+pub fn plain_url(url: &str) -> Option<String> {
+    let odd = |c: char| c.is_whitespace() || c.is_control() || "?#\\".contains(c);
+    // The error quotes the URL, so it is dropped.
+    (!url.contains(odd)).then(|| checked_base_url(url).ok())?
 }

@@ -19,8 +19,8 @@ pub use diagnostic::{Diagnostic, Position};
 pub use engine::Interpreter;
 pub use folder::{BUILT_IN, BuiltIn, Folder, scaffold};
 pub use provider::{
-    Approve, Ask, Fault, Host, Kind, Login, Manage, Provider, Request, Response, Transport,
-    Unreachable, Words, Write,
+    Approve, Ask, Fault, Host, Kind, Login, MAX_BODY, Manage, Provider, Request, Response, TIMEOUT,
+    Transport, Unreachable, Words, Write,
 };
 pub use show::{Shown, show};
 pub use spec::{Spec, Var};

@@ -5,7 +5,7 @@ use toml::de::{DeTable, DeValue};
 
 use crate::diagnostic::{Diagnostic, Position};
 use crate::pointer::Pointer;
-use crate::template::Template;
+use crate::template::{Part, Template};
 
 pub type Node<'a> = Spanned<DeValue<'a>>;
 
@@ -138,10 +138,30 @@ impl<'a> Reader<'a> {
         self.report(place, "field_missing", format!("{name} is missing."), fix);
     }
 
+    /// A long literal is refused without being shown: it may be a credential.
+    pub fn literal(&mut self, node: &Node, what: &str, text: &str) {
+        let Some(word) = dense(text) else { return };
+        let written = self.text.get(node.span()).unwrap_or_default();
+        let offset = node.span().start + written.find(word).unwrap_or_default();
+        self.report(
+            Position::of(self.text, offset),
+            "fixture_literal_value",
+            format!("{what} holds a long literal, and it could be a credential."),
+            "Write a placeholder, or a short made-up id such as item-1. Revoke it if it was real.",
+        );
+    }
+
     pub fn template(&mut self, node: &Node, what: &str) -> Option<Template> {
         let text = self.string(node, what)?;
         match Template::parse(&text) {
-            Ok(template) => Some(template),
+            Ok(template) => {
+                for part in template.parts() {
+                    if let Part::Text(text) = part {
+                        self.literal(node, what, text);
+                    }
+                }
+                Some(template)
+            }
             Err(why) => {
                 self.invalid(
                     node,
@@ -165,6 +185,44 @@ impl<'a> Reader<'a> {
                 );
                 None
             }
+        }
+    }
+}
+
+/// A word with 16 characters or more in pieces that mix letters and digits, as
+/// tokens, hashes and UUIDs do and names, paths and dates do not.
+fn dense(text: &str) -> Option<&str> {
+    let mixed = |piece: &&str| {
+        piece.bytes().any(|b| b.is_ascii_digit()) && piece.bytes().any(|b| b.is_ascii_alphabetic())
+    };
+    text.split(|c: char| !(c.is_ascii_alphanumeric() || "-_.+/=".contains(c)))
+        .find(|word| {
+            let pieces = word.split(|c: char| !c.is_ascii_alphanumeric());
+            pieces.filter(mixed).map(str::len).sum::<usize>() >= 16
+        })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_token_is_dense_and_a_name_or_a_date_is_not() {
+        for text in [
+            "dp.pt.REALLOOKING0123456789",
+            "Bearer ghp_a1B2c3D4e5F6g7H8i9J0",
+            "3c90c3cc-0d44-4b50-8888-8dd25736052a",
+        ] {
+            assert!(dense(text).is_some(), "{text}");
+        }
+        for text in [
+            "2018-03-22T02:24:06.945319214Z",
+            "arn:aws:secretsmanager:us-west-2:123456789012:secret:x-a1b2c3",
+            "GET /v1/projects/my-project-1/secrets/DATABASE_URL/versions/2:access",
+            "1.700591229801E9",
+            "secretsmanager.BatchGetSecretValue",
+        ] {
+            assert!(dense(text).is_none(), "{text}");
         }
     }
 }

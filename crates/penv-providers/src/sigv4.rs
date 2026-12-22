@@ -158,6 +158,7 @@ mod tests {
         token: Option<&str>,
     ) -> Request {
         let mut request = Request {
+            step: 0,
             method,
             url: format!("https://example.amazonaws.com{target}"),
             headers: headers

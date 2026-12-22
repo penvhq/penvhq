@@ -4,19 +4,19 @@ source = "https://www.1password.dev/connect/api-reference/get-vault-item-by-id"
 request = 'GET /v1/vaults?filter=name eq "acme"'
 status = 200
 response = '''
-[{"id": "ytrfte14kw1uex5txaore1emkz", "name": "acme"}]'''
+[{"id": "vault-1", "name": "acme"}]'''
 
 [[exchange]]
-request = 'GET /v1/vaults/ytrfte14kw1uex5txaore1emkz/items?filter=title eq "api/production"'
+request = 'GET /v1/vaults/vault-1/items?filter=title eq "api/production"'
 status = 200
 response = '''
-[{"id": "2fcbqwe9ndg175zg2dzwftvkpa", "title": "api/production", "vault": {"id": "ytrfte14kw1uex5txaore1emkz"}}]'''
+[{"id": "item-1", "title": "api/production", "vault": {"id": "vault-1"}}]'''
 
 [[exchange]]
-request = 'GET /v1/vaults/ytrfte14kw1uex5txaore1emkz/items/2fcbqwe9ndg175zg2dzwftvkpa'
+request = 'GET /v1/vaults/vault-1/items/item-1'
 status = 404
 response = '''
-{"status": 404, "message": "item 2fcbqwe9ndg175zg2dzwftvkpa not found"}'''
+{"status": 404, "message": "item item-1 not found"}'''
 
 [expect]
 outcome = "not_found"

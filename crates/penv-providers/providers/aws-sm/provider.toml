@@ -20,7 +20,7 @@ env = "AWS_REGION"
 [[read]]
 request = "POST /"
 body = { MaxResults = 20, Filters = [{ Key = "name", Values = ["{{ org }}/{{ project }}/{{ environment }}"] }] }
-next = "/NextToken"  # copied into the next body until absent
+next = { token = "/NextToken", body = "NextToken" }
 partial = "/Errors/*/ErrorCode"  # a 200 that failed for some secrets fails the read
 keys = "/SecretValues/*"
 name = "/Name"
