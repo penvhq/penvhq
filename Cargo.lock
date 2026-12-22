@@ -1447,6 +1447,18 @@ name = "penv-mask"
 version = "1.2.1"
 
 [[package]]
+name = "penv-providers"
+version = "1.2.1"
+dependencies = [
+ "hmac",
+ "penv-cloud",
+ "serde",
+ "serde_json",
+ "sha2",
+ "toml",
+]
+
+[[package]]
 name = "penv-release"
 version = "1.2.1"
 dependencies = [

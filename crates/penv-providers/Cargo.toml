@@ -1,0 +1,16 @@
+[package]
+name = "penv-providers"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+homepage.workspace = true
+description = "Secrets providers as folders of TOML, the engine that reads them, and the conformance runner."
+
+[dependencies]
+hmac.workspace = true
+penv-cloud.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+sha2.workspace = true
+toml.workspace = true

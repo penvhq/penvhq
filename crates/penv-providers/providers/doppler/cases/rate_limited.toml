@@ -1,0 +1,9 @@
+source = "https://docs.doppler.com/reference/api"
+
+[[exchange]]
+request = "GET /v3/configs/config/secrets?project=api&config=production&include_managed_secrets=false"
+status = 429
+response = '{}'
+
+[expect]
+outcome = "rate_limited"

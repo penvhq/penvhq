@@ -1,0 +1,12 @@
+slug = "doppler"
+name = "Doppler"
+url = "https://api.doppler.com"
+headers = { Authorization = "Bearer {{ token }}" }
+
+[credential.token]
+env = "DOPPLER_TOKEN"
+
+[[read]]
+request = "GET /v3/configs/config/secrets?project={{ project }}&config={{ environment }}&include_managed_secrets=false"
+keys = "/secrets/*"
+value = "/computed"

@@ -1,0 +1,9 @@
+source = "assumed"
+
+[[exchange]]
+request = "GET /v3/configs/config/secrets?project=api&config=production&include_managed_secrets=false"
+status = 404
+response = '{"messages": ["fake"], "success": false}'
+
+[expect]
+outcome = "not_found"
