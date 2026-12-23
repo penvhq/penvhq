@@ -63,7 +63,7 @@ The format is [`@env-spec`](https://varlock.dev/env-spec/overview/): its decorat
 
 | Decorator | Purpose | Example |
 |---|---|---|
-| `@penv` | Header. Links the schema to a cloud project; absent means local mode. `<provider>:org/project` uses [another provider](docs/PROVIDERS.md). | `# @penv=acme/web` |
+| `@penv` | Header. Links the schema to a cloud project; absent means local mode. `<provider>:<address>`, such as `doppler:api`, uses [another provider](docs/PROVIDERS.md). | `# @penv=acme/web` |
 | `@assert` | Header or key. `penv check` and `penv run` fail with the message when the expression is false. | `# @assert(not(eq($PORT, $ADMIN_PORT)), "ports must differ")` |
 | `@hosts` | Key. Seals the value: under an agent or `penv run --sealed` the command gets a placeholder, and the real value goes only to these hosts (at most 32). A computed `@hosts=url($DATABASE_URL, host)` must be pinned with `penv check --pin-hosts` ([Config](docs/Functions.md#config)). | `# @hosts(api.stripe.com, "*.stripe.com")` |
 | `@rotate` | Key. `penv check` reminds you once the value is older than this. Units `y m w d h min s`, largest first. | `# @rotate=90d` |

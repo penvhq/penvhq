@@ -2,6 +2,16 @@
 
 ## Unreleased
 
+### Added
+- **penv reads other secret stores.** `@penv=doppler:api` in `.env.schema`, or `--provider`, makes `run`, `check`, `pull`, `reveal`, `bundle`, `scan` and `why` read from that vendor, with its own credential from your environment. `penv provider ls` lists the vendors. Nothing from a vendor is cached, so every command asks it again; offline, only `development` runs, on local files. A vendor records no write times penv reads, so `@rotate` is not checked. See [docs/PROVIDERS.md](docs/PROVIDERS.md).
+- **`penv set`, `unset` and `push` write to a vendor that takes writes.** penv shows what will change and asks. Without a terminal, `--to <provider>:<address>/<environment>` must name the destination, or the write fails with `confirmation_required` (exit 4). A coding agent cannot write to a vendor. `push` deletes nothing at the vendor or on disk.
+- **`--dry-run` on `set`, `unset` and `push`** shows the plan and sends nothing.
+- **`penv provider`** has `ls`, `show`, `new`, `test`, `add` and `rm`. `new` and `test` make a vendor from a TOML file and recorded cases, with no Rust. `add` lets penv start a vendor's own program, such as `onepassword-cli`, or installs a private vendor; it needs a person. Programs are read only, on macOS and Linux.
+- **`[providers.<name>.environments]` and `[providers.<name>.keys]`** in `.penv/config.toml` map your names to the vendor's.
+
+### Changed
+- **`penv check` fails with `unknown_provider`** (exit 1) when the schema has `@penv=` and it, or `--provider`, names a provider penv does not have. Before, it only noted that and checked the local files, so it could still pass.
+
 ### Security
 - **`penv pull --i-am-human` is gone, and `pull` is always refused in an agent session.** An agent could pass the flag from a pseudo-terminal and write every value to disk. Run `penv pull` yourself in a terminal the agent did not start, or let `penv run` inject the values, which the command it runs can still read. A person in a Cursor or Windsurf integrated terminal may be refused too, and should use a separate terminal. Remove the flag from scripts, as it is now an unknown argument.
 - **`penv push --prune` honours `--agent`,** and is refused with it as in a detected agent session.
