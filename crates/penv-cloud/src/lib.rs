@@ -11,6 +11,7 @@ pub mod keychain;
 pub mod provider;
 pub mod signature;
 pub mod tls;
+pub mod vendor;
 pub mod workspace;
 pub mod write;
 

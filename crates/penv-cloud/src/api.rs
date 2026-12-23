@@ -175,6 +175,10 @@ impl Address {
 
 impl fmt::Display for Address {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        // Only a vendor's address can have no org.
+        if self.org.is_empty() {
+            return write!(f, "{}/{}", self.project, self.environment);
+        }
         write!(f, "{}/{}/{}", self.org, self.project, self.environment)
     }
 }
