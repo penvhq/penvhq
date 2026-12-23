@@ -1,0 +1,10 @@
+Source = "https://docs.fly.io/api/machines/openapi.json"
+
+[[Exchange]]
+Request = "GET /v1/apps/api-production/secrets"
+Headers = { authorization = "Bearer {{ fake.token }}" }
+Status = 200
+Response = '{"secrets": [{"name": "DATABASE_URL", "digest": "0000fake", "created_at": "2026-01-01T00:00:00Z", "updated_at": "2026-01-01T00:00:00Z"}, {"name": "LOG_LEVEL", "digest": "0001fake"}]}'
+
+[Expect]
+Withheld = ["DATABASE_URL", "LOG_LEVEL"]

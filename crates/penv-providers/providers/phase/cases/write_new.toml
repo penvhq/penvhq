@@ -1,0 +1,11 @@
+Source = "https://docs.phase.dev/public-api/secrets"
+Set = ["STRIPE_KEY"]
+
+[[Exchange]]
+Request = "POST /v1/secrets/?app_id=api&env=production"
+Body = '{"secrets": [{"key": "STRIPE_KEY", "value": "{{ fake.STRIPE_KEY }}"}]}'
+Status = 200
+Response = '[{"id": "id-9", "key": "STRIPE_KEY", "value": "{{ fake.STRIPE_KEY }}", "type": "secret", "path": "/", "version": 1}]'
+
+[Expect]
+Accepted = ["STRIPE_KEY"]

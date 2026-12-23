@@ -1,0 +1,10 @@
+Source = "https://www.1password.dev/connect/api-reference/get-vaults"
+
+[[Exchange]]
+Request = 'GET /v1/vaults?filter=name eq "acme"'
+Status = 401
+Response = '''
+{"status": 401, "message": "Invalid token signature"}'''
+
+[Expect]
+Outcome = "auth"

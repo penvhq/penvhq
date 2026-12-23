@@ -1,0 +1,12 @@
+Source = "assumed"
+Set = ["DATABASE_URL"]
+
+[[Exchange]]
+Request = "POST /2.0/repositories/acme/api/deployments_config/environments/environment_uuid/variables"
+Body = '{"key": "DATABASE_URL", "value": "{{ fake.DATABASE_URL }}", "secured": true}'
+Status = 403
+Response = '{"type": "error", "error": {"message": "{{ fake.DATABASE_URL }}"}}'
+
+[Expect]
+Refused = ["DATABASE_URL"]
+Outcome = "denied"

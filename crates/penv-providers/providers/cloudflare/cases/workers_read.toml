@@ -1,0 +1,19 @@
+# The bindings of one Worker: a secret and a variable. penv leaves out the JSON variable and the database.
+Source = "https://developers.cloudflare.com/api/resources/workers/subresources/scripts/subresources/script_and_version_settings/methods/get/"
+Name = "workers"
+
+[[Exchange]]
+Request = "GET /client/v4/accounts/acme/workers/scripts/api-production/settings"
+Headers = { authorization = "Bearer {{ fake.token }}" }
+Status = 200
+Response = '''
+{"success": true, "errors": [], "messages": [], "result": {"usage_model": "standard", "bindings": [
+  {"type": "secret_text", "name": "DATABASE_URL"},
+  {"type": "plain_text", "name": "LOG_LEVEL", "text": "{{ fake.LOG_LEVEL }}"},
+  {"type": "json", "name": "LIMITS", "json": {"requests": 10}},
+  {"type": "kv_namespace", "name": "CACHE", "namespace_id": "namespace-1"}
+]}}'''
+
+[Expect]
+Values = ["LOG_LEVEL"]
+Withheld = ["DATABASE_URL"]

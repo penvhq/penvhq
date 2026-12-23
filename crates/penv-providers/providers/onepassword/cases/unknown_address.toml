@@ -1,0 +1,11 @@
+# A filter that matches nothing is an empty list; the page gives no example of one.
+Source = "assumed"
+
+[[Exchange]]
+Request = 'GET /v1/vaults?filter=name eq "acme"'
+Status = 200
+Response = '''
+[]'''
+
+[Expect]
+Outcome = "not_found"

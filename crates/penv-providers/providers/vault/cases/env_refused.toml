@@ -1,0 +1,12 @@
+Source = "https://developer.hashicorp.com/vault/api-docs"
+
+[Address]
+Org = "secret"
+
+[[Exchange]]
+Request = "GET /v1/secret/data/api/production"
+Status = 403
+Response = '{"errors": ["permission denied"]}'
+
+[Expect]
+Outcome = "denied"

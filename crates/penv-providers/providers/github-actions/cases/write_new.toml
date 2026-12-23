@@ -1,0 +1,31 @@
+# One push, two stores. DATABASE_URL is sensitive; LOG_LEVEL and API_HOST are marked @sensitive=false.
+Source = "https://docs.github.com/en/rest/actions/variables"
+Set = ["DATABASE_URL", "LOG_LEVEL", "API_HOST"]
+NotSensitive = ["LOG_LEVEL", "API_HOST"]
+Existing = { variables = ["LOG_LEVEL"] }  # already there, so it is changed and not created
+
+[[Exchange]]
+Request = "GET /repos/acme/api/environments/production/secrets/public-key"
+Status = 200
+Response = '{"key_id": "568250167242549743", "key": "{{ fake.public_key }}"}'
+
+[[Exchange]]  # encrypted before it leaves your machine
+Request = "PUT /repos/acme/api/environments/production/secrets/DATABASE_URL"
+Body = '{"encrypted_value": "{{ fake.DATABASE_URL | sealed }}", "key_id": "568250167242549743"}'
+Status = 201
+Response = ""
+
+[[Exchange]]
+Request = "PATCH /repos/acme/api/environments/production/variables/LOG_LEVEL"
+Body = '{"value": "{{ fake.LOG_LEVEL }}"}'
+Status = 204
+Response = ""
+
+[[Exchange]]
+Request = "POST /repos/acme/api/environments/production/variables"
+Body = '{"name": "API_HOST", "value": "{{ fake.API_HOST }}"}'
+Status = 201
+Response = ""
+
+[Expect]
+Accepted = ["DATABASE_URL", "LOG_LEVEL", "API_HOST"]

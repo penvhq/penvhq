@@ -1,0 +1,27 @@
+Source = "https://docs.aws.amazon.com/secretsmanager/latest/apireference/API_PutSecretValue.html"
+Existing = ["OLD_TOKEN"]
+Unset = ["OLD_TOKEN"]
+
+[[Exchange]]
+Request = "POST /"
+Headers = { x-amz-target = "secretsmanager.GetSecretValue" }
+Body = '{"SecretId": "acme/api/production"}'
+Status = 200
+Response = '{"SecretString": "{\"OLD_TOKEN\": \"{{ decoy.OLD_TOKEN | json }}\", \"PORT\": 5432}", "VersionId": "version-1"}'
+
+[[Exchange]]
+Request = "POST /"
+Headers = { x-amz-target = "secretsmanager.PutSecretValue" }
+Body = '{"SecretId": "acme/api/production", "SecretString": "{\"PORT\":5432}", "ClientRequestToken": "{{ fake.request_id }}", "VersionStages": ["PENV_PENDING"]}'
+Status = 200
+Response = '{"VersionId": "{{ fake.request_id }}"}'
+
+[[Exchange]]
+Request = "POST /"
+Headers = { x-amz-target = "secretsmanager.UpdateSecretVersionStage" }
+Body = '{"SecretId": "acme/api/production", "VersionStage": "AWSCURRENT", "MoveToVersionId": "{{ fake.request_id }}", "RemoveFromVersionId": "version-1"}'
+Status = 200
+Response = '{"Name": "acme/api/production"}'
+
+[Expect]
+Accepted = ["OLD_TOKEN"]

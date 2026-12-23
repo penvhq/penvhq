@@ -1,0 +1,66 @@
+# A numbered list is read until an empty page, then once more to see that it held still.
+Source = "https://docs.github.com/en/rest/actions/secrets"
+
+[[Exchange]]
+Request = "GET /repos/acme/api/environments/production/secrets?per_page=100"
+Headers = { authorization = "Bearer {{ fake.token }}", accept = "application/vnd.github+json", x-github-api-version = "2022-11-28" }
+Status = 200
+Response = '''
+{"total_count": 1, "secrets": [
+  {"name": "DATABASE_URL", "created_at": "2019-08-10T14:59:22Z", "updated_at": "2020-01-10T14:59:22Z"}
+]}'''
+
+[[Exchange]]
+Request = "GET /repos/acme/api/environments/production/secrets?per_page=100&page=2"
+Headers = { authorization = "Bearer {{ fake.token }}", accept = "application/vnd.github+json", x-github-api-version = "2022-11-28" }
+Status = 200
+Response = '{"total_count": 1, "secrets": []}'
+
+[[Exchange]]
+Request = "GET /repos/acme/api/environments/production/secrets?per_page=100"
+Headers = { authorization = "Bearer {{ fake.token }}", accept = "application/vnd.github+json", x-github-api-version = "2022-11-28" }
+Status = 200
+Response = '''
+{"total_count": 1, "secrets": [
+  {"name": "DATABASE_URL", "created_at": "2019-08-10T14:59:22Z", "updated_at": "2020-01-10T14:59:22Z"}
+]}'''
+
+[[Exchange]]
+Request = "GET /repos/acme/api/environments/production/secrets?per_page=100&page=2"
+Headers = { authorization = "Bearer {{ fake.token }}", accept = "application/vnd.github+json", x-github-api-version = "2022-11-28" }
+Status = 200
+Response = '{"total_count": 1, "secrets": []}'
+
+[[Exchange]]
+Request = "GET /repos/acme/api/environments/production/variables?per_page=30"
+Headers = { authorization = "Bearer {{ fake.token }}", accept = "application/vnd.github+json", x-github-api-version = "2022-11-28" }
+Status = 200
+Response = '''
+{"total_count": 1, "variables": [
+  {"name": "LOG_LEVEL", "value": "{{ fake.LOG_LEVEL }}", "created_at": "2019-08-10T14:59:22Z", "updated_at": "2020-01-10T14:59:22Z"}
+]}'''
+
+[[Exchange]]
+Request = "GET /repos/acme/api/environments/production/variables?per_page=30&page=2"
+Headers = { authorization = "Bearer {{ fake.token }}", accept = "application/vnd.github+json", x-github-api-version = "2022-11-28" }
+Status = 200
+Response = '{"total_count": 1, "variables": []}'
+
+[[Exchange]]
+Request = "GET /repos/acme/api/environments/production/variables?per_page=30"
+Headers = { authorization = "Bearer {{ fake.token }}", accept = "application/vnd.github+json", x-github-api-version = "2022-11-28" }
+Status = 200
+Response = '''
+{"total_count": 1, "variables": [
+  {"name": "LOG_LEVEL", "value": "{{ fake.LOG_LEVEL }}", "created_at": "2019-08-10T14:59:22Z", "updated_at": "2020-01-10T14:59:22Z"}
+]}'''
+
+[[Exchange]]
+Request = "GET /repos/acme/api/environments/production/variables?per_page=30&page=2"
+Headers = { authorization = "Bearer {{ fake.token }}", accept = "application/vnd.github+json", x-github-api-version = "2022-11-28" }
+Status = 200
+Response = '{"total_count": 1, "variables": []}'
+
+[Expect]
+Values = ["LOG_LEVEL"]
+Withheld = ["DATABASE_URL"]

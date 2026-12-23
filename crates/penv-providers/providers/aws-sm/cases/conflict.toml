@@ -1,0 +1,37 @@
+# The page says the call fails when the version does not match. Which exception it names is assumed.
+Source = "https://docs.aws.amazon.com/secretsmanager/latest/apireference/API_UpdateSecretVersionStage.html"
+Existing = ["PASSWORD"]
+Set = ["PASSWORD"]
+
+[[Exchange]]
+Request = "POST /"
+Headers = { x-amz-target = "secretsmanager.GetSecretValue" }
+Body = '{"SecretId": "acme/api/production"}'
+Status = 200
+Response = '{"SecretString": "{\"PASSWORD\": \"{{ decoy.PASSWORD | json }}\"}", "VersionId": "version-1"}'
+
+[[Exchange]]
+Request = "POST /"
+Headers = { x-amz-target = "secretsmanager.PutSecretValue" }
+Body = '{"SecretId": "acme/api/production", "SecretString": "{\"PASSWORD\":\"{{ fake.PASSWORD | json }}\"}", "ClientRequestToken": "{{ fake.request_id }}", "VersionStages": ["PENV_PENDING"]}'
+Status = 200
+Response = '{"VersionId": "{{ fake.request_id }}", "VersionStages": ["PENV_PENDING"]}'
+
+[[Exchange]]
+Request = "POST /"
+Headers = { x-amz-target = "secretsmanager.UpdateSecretVersionStage" }
+Body = '{"SecretId": "acme/api/production", "VersionStage": "AWSCURRENT", "MoveToVersionId": "{{ fake.request_id }}", "RemoveFromVersionId": "version-1"}'
+Status = 400
+Response = '{"__type": "InvalidParameterException", "Message": "not the current version"}'
+
+[[Exchange]]
+Request = "POST /"
+Headers = { x-amz-target = "secretsmanager.GetSecretValue" }
+Body = '{"SecretId": "acme/api/production"}'
+Status = 200
+Response = '{"SecretString": "{\"PASSWORD\": \"{{ decoy.SOMEONE_ELSE | json }}\"}", "VersionId": "version-2"}'
+
+[Expect]
+Refused = ["PASSWORD"]
+Outcome = "conflict"
+Pending = true  # the new version stays stored under PENV_PENDING

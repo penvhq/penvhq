@@ -1,0 +1,10 @@
+Source = "assumed"
+Name = "workers"
+
+[[Exchange]]
+Request = "GET /client/v4/accounts/acme/workers/scripts/api-production/settings"
+Status = 401
+Response = '{"success": false, "errors": [{"code": 10000, "message": "Authentication error"}], "messages": [], "result": null}'
+
+[Expect]
+Outcome = "auth"

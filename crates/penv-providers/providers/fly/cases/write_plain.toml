@@ -1,0 +1,14 @@
+# Fly has one kind: a plain key is kept as a secret.
+Source = "https://docs.fly.io/api/machines/openapi.json"
+Set = ["LOG_LEVEL"]
+NotSensitive = ["LOG_LEVEL"]
+
+[[Exchange]]
+Request = "POST /v1/apps/api-production/secrets"
+Headers = { authorization = "Bearer {{ fake.token }}" }
+Body = '{"values": {"LOG_LEVEL": "{{ fake.LOG_LEVEL }}"}}'
+Status = 200
+Response = '{"version": 2}'
+
+[Expect]
+Accepted = ["LOG_LEVEL"]

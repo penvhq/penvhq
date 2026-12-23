@@ -1,0 +1,20 @@
+Source = "https://docs.phase.dev/public-api/secrets"
+Existing = ["DATABASE_URL"]
+Set = ["DATABASE_URL", "STRIPE_KEY"]
+
+[[Exchange]]
+Request = "POST /v1/secrets/?app_id=api&env=production"
+Headers = { authorization = "Bearer {{ fake.token }}" }
+Body = '{"secrets": [{"key": "STRIPE_KEY", "value": "{{ fake.STRIPE_KEY }}"}]}'
+Status = 200
+Response = '[{"id": "id-9", "key": "STRIPE_KEY", "value": "{{ fake.STRIPE_KEY }}", "type": "secret", "path": "/", "version": 1}]'
+
+[[Exchange]]
+Request = "PUT /v1/secrets/?app_id=api&env=production"
+Headers = { authorization = "Bearer {{ fake.token }}" }
+Body = '{"secrets": [{"id": "secret_id-DATABASE_URL", "value": "{{ fake.DATABASE_URL }}"}]}'
+Status = 200
+Response = '[{"id": "secret_id-DATABASE_URL", "key": "DATABASE_URL", "value": "{{ fake.DATABASE_URL }}", "type": "secret", "path": "/", "version": 2}]'
+
+[Expect]
+Accepted = ["DATABASE_URL", "STRIPE_KEY"]

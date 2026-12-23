@@ -1,0 +1,25 @@
+# A personal token also gets the override of its owner, which is not read. A sealed value is hidden in the console only.
+Source = "https://docs.phase.dev/public-api/secrets"
+
+[[Exchange]]
+Request = "GET /v1/secrets/?app_id=api&env=production&path=/&dynamic=true"
+Headers = { authorization = "Bearer {{ fake.token }}" }
+Status = 200
+Response = '''
+[
+  {"id": "id-1", "key": "DATABASE_URL", "value": "{{ fake.DATABASE_URL }}", "type": "secret", "lifecycle": "static",
+   "comment": "", "tags": [], "override": {"id": "o-1", "value": "{{ decoy.DATABASE_URL }}", "isActive": true, "createdAt": "2026-01-01T00:00:00.000000Z", "updatedAt": "2026-01-01T00:00:00.000000Z"}, "path": "/", "folder": null, "keyDigest": "00", "version": 1,
+   "createdAt": "2026-01-01T00:00:00.000000Z", "updatedAt": "2026-01-01T00:00:00.000000Z", "environment": "env-1"},
+  {"id": "id-2", "key": "SIGNING_KEY", "value": "{{ fake.SIGNING_KEY }}", "type": "sealed", "lifecycle": "static",
+   "comment": "", "tags": [], "override": null, "path": "/", "folder": null, "keyDigest": "00", "version": 1,
+   "createdAt": "2026-01-01T00:00:00.000000Z", "updatedAt": "2026-01-01T00:00:00.000000Z", "environment": "env-1"},
+  {"id": "id-3", "key": "LOG_LEVEL", "value": "{{ fake.LOG_LEVEL }}", "type": "config", "lifecycle": "static",
+   "comment": "", "tags": [], "override": null, "path": "/", "folder": null, "keyDigest": "00", "version": 1,
+   "createdAt": "2026-01-01T00:00:00.000000Z", "updatedAt": "2026-01-01T00:00:00.000000Z", "environment": "env-1"},
+  {"id": "id-4", "key": "API_KEY", "value": "{{ fake.API_KEY }}", "type": "secret", "lifecycle": "rotating",
+   "comment": "", "tags": [], "override": null, "path": "/", "folder": null, "keyDigest": "00", "version": 1,
+   "createdAt": "2026-01-01T00:00:00.000000Z", "updatedAt": "2026-01-01T00:00:00.000000Z", "environment": "env-1"}
+]'''
+
+[Expect]
+Values = ["DATABASE_URL", "SIGNING_KEY", "LOG_LEVEL", "API_KEY"]

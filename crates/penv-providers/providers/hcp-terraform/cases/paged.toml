@@ -1,0 +1,28 @@
+Source = "https://developer.hashicorp.com/terraform/cloud-docs/api-docs"
+
+[[Exchange]]
+Request = "GET /api/v2/organizations/acme/workspaces/api-production"
+Headers = { authorization = "Bearer {{ fake.token }}", content-type = "application/vnd.api+json" }
+Status = 200
+Response = '{"data": {"id": "ws-fake", "type": "workspaces"}}'
+
+[[Exchange]]
+Request = "GET /api/v2/workspaces/ws-fake/varsets"
+Headers = { authorization = "Bearer {{ fake.token }}", content-type = "application/vnd.api+json" }
+Status = 200
+Response = '{"data": []}'
+
+[[Exchange]]
+Request = "GET /api/v2/workspaces/ws-fake/vars"
+Headers = { authorization = "Bearer {{ fake.token }}", content-type = "application/vnd.api+json" }
+Status = 200
+Response = '{"data": [{"id": "var-1", "type": "vars", "attributes": {"key": "A", "value": "{{ fake.A }}", "sensitive": false, "category": "env", "hcl": false}}], "meta": {"pagination": {"current-page": 1, "prev-page": null, "next-page": 2, "total-pages": 2, "total-count": 2}}}'
+
+[[Exchange]]
+Request = "GET /api/v2/workspaces/ws-fake/vars?page[number]=2"
+Headers = { authorization = "Bearer {{ fake.token }}", content-type = "application/vnd.api+json" }
+Status = 200
+Response = '{"data": [{"id": "var-2", "type": "vars", "attributes": {"key": "B", "value": "{{ fake.B }}", "sensitive": false, "category": "env", "hcl": false}}], "meta": {"pagination": {"current-page": 2, "prev-page": 1, "next-page": null, "total-pages": 2, "total-count": 2}}}'
+
+[Expect]
+Values = ["A", "B"]

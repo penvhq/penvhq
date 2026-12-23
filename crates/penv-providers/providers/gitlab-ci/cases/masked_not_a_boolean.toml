@@ -1,0 +1,38 @@
+# A field of another type must not read as "not masked".
+Source = "assumed"
+
+[Address]
+Project = "7"
+
+[[Exchange]]
+Request = "GET /api/v4/projects/7/variables?per_page=100"
+Headers = { authorization = "Bearer {{ fake.token }}" }
+Status = 200
+Response = '''
+[
+  {"variable_type": "env_var", "key": "DATABASE_URL", "value": "{{ decoy.DATABASE_URL }}", "protected": false, "masked": "true", "hidden": false, "raw": true, "environment_scope": "production", "description": null}
+]'''
+
+[[Exchange]]
+Request = "GET /api/v4/projects/7/variables?per_page=100&page=2"
+Headers = { authorization = "Bearer {{ fake.token }}" }
+Status = 200
+Response = '[]'
+
+[[Exchange]]
+Request = "GET /api/v4/projects/7/variables?per_page=100"
+Headers = { authorization = "Bearer {{ fake.token }}" }
+Status = 200
+Response = '''
+[
+  {"variable_type": "env_var", "key": "DATABASE_URL", "value": "{{ decoy.DATABASE_URL }}", "protected": false, "masked": "true", "hidden": false, "raw": true, "environment_scope": "production", "description": null}
+]'''
+
+[[Exchange]]
+Request = "GET /api/v4/projects/7/variables?per_page=100&page=2"
+Headers = { authorization = "Bearer {{ fake.token }}" }
+Status = 200
+Response = '[]'
+
+[Expect]
+Outcome = "invalid_response"

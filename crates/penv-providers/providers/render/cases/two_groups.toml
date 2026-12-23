@@ -1,0 +1,10 @@
+# Which of the two is meant is not known.
+Source = "https://api-docs.render.com/reference/list-env-groups"
+
+[[Exchange]]
+Request = "GET /v1/env-groups?name=api-production&limit=100"
+Status = 200
+Response = '[{"envGroup": {"id": "evg-1", "name": "api-production", "ownerId": "tea-fake", "serviceLinks": []}, "cursor": "c1"}, {"envGroup": {"id": "evg-2", "name": "api-production", "ownerId": "tea-fake", "serviceLinks": []}, "cursor": "c2"}]'
+
+[Expect]
+Outcome = "invalid_response"

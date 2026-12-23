@@ -1,0 +1,26 @@
+# Sections let one item hold a label twice. penv does not choose.
+Source = "https://www.1password.dev/connect/api-reference/get-vault-item-by-id"
+
+[[Exchange]]
+Request = 'GET /v1/vaults?filter=name eq "acme"'
+Status = 200
+Response = '''
+[{"id": "vault-1", "name": "acme"}]'''
+
+[[Exchange]]
+Request = 'GET /v1/vaults/vault-1/items?filter=title eq "api/production"'
+Status = 200
+Response = '''
+[{"id": "item-1", "title": "api/production"}]'''
+
+[[Exchange]]
+Request = 'GET /v1/vaults/vault-1/items/item-1'
+Status = 200
+Response = '''
+{"id": "item-1", "fields": [
+  {"id": "f1", "type": "CONCEALED", "label": "DATABASE_URL", "value": "{{ decoy.FIRST }}"},
+  {"id": "f2", "section": {"id": "s1"}, "type": "CONCEALED", "label": "DATABASE_URL", "value": "{{ decoy.SECOND }}"}
+]}'''
+
+[Expect]
+Outcome = "invalid_response"

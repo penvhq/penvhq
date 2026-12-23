@@ -1,0 +1,39 @@
+# "${" is a reference, with no documented escape: https://infisical.com/docs/documentation/platform/secret-reference
+# Keys the token may not see are left out by Infisical.
+Title = "Infisical"
+Url = "{{ domain }}"
+Headers = { Authorization = "Bearer {{ token }}" }
+
+[Credential]
+token = "INFISICAL_TOKEN"
+
+[Setting]
+domain = { Env = "INFISICAL_DOMAIN", Default = "https://us.infisical.com" }  # the instance, without /api: https://eu.infisical.com or your own
+
+[[Read]]  # project = its id; the shared values of the folder at /, references filled in
+Request = "GET /api/v4/secrets?projectId={{ project }}&environment={{ environment }}"
+VariablesAt = "/secrets/*"
+NameAt = "/secretKey"
+ValueAt = "/secretValue"
+ValueWithheldIf = { "/secretValueHidden" = true }
+FailIfFound = "/imports/*/secrets/*"  # imported keys are a second list: fail rather than drop them
+NextPage = "none"
+
+[[Write]]
+OnlyIf = "variable_exists"
+Request = "PATCH /api/v4/secrets/batch"
+Body = { projectId = "{{ project }}", environment = "{{ environment }}", mode = "failOnNotFound", secrets = [{ secretKey = "{{ name }}", secretValue = "{{ value }}" }] }
+RefuseValuesWith = "${"  # Infisical would read it as a reference
+FailIfFound = "/approval"  # a 200 that waits for someone's approval has stored nothing
+
+[[Write]]  # new keys: Infisical refuses one that already exists
+OnlyIf = "variable_missing"
+Request = "POST /api/v4/secrets/batch"
+Body = { projectId = "{{ project }}", environment = "{{ environment }}", secrets = [{ secretKey = "{{ name }}", secretValue = "{{ value }}" }] }
+RefuseValuesWith = "${"
+FailIfFound = "/approval"
+
+[[Unset]]
+Request = "DELETE /api/v4/secrets/batch"
+Body = { projectId = "{{ project }}", environment = "{{ environment }}", secrets = [{ secretKey = "{{ name }}" }] }
+FailIfFound = "/approval"

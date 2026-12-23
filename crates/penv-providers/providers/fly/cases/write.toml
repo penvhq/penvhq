@@ -1,0 +1,14 @@
+# One request for all keys, and the answer repeats the values.
+Source = "https://docs.fly.io/api/machines/openapi.json"
+Existing = ["DATABASE_URL"]
+Set = ["DATABASE_URL", "STRIPE_KEY"]
+
+[[Exchange]]
+Request = "POST /v1/apps/api-production/secrets"
+Headers = { authorization = "Bearer {{ fake.token }}" }
+Body = '{"values": {"DATABASE_URL": "{{ fake.DATABASE_URL }}", "STRIPE_KEY": "{{ fake.STRIPE_KEY }}"}}'
+Status = 200
+Response = '{"version": 2, "secrets": [{"name": "DATABASE_URL", "value": "{{ fake.DATABASE_URL }}", "digest": "0002fake"}, {"name": "STRIPE_KEY", "value": "{{ fake.STRIPE_KEY }}", "digest": "0003fake"}]}'
+
+[Expect]
+Accepted = ["DATABASE_URL", "STRIPE_KEY"]

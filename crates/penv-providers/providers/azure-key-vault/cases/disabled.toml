@@ -1,0 +1,10 @@
+# A disabled secret is refused, not read as empty.
+Source = "assumed"
+
+[[Exchange]]
+Request = "GET /secrets/api-production?api-version=2025-07-01"
+Status = 403
+Response = '{"error": {"code": "Forbidden", "message": "fake"}}'
+
+[Expect]
+Outcome = "denied"

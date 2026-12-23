@@ -1,0 +1,24 @@
+# "${" is a reference, with no documented escape: https://docs.doppler.com/docs/secrets
+# Restricted values need a service token; a personal or CLI token gets none.
+# Dynamic secrets are not listed: asking for them would issue leases.
+# A change made in the same second as a write can be overwritten.
+Title = "Doppler"
+Url = "https://api.doppler.com"
+Headers = { Authorization = "Bearer {{ token }}" }
+
+[Credential]
+token = "DOPPLER_TOKEN"
+
+[[Read]]
+Request = "GET /v3/configs/config/secrets?project={{ project }}&config={{ environment }}&include_managed_secrets=false"
+VariablesAt = "/secrets/*"
+ValueAt = "/computed"
+NextPage = "none"
+
+[[Write]]
+Request = "POST /v3/configs/config/secrets"
+Body = { project = "{{ project }}", config = "{{ environment }}", secrets = { "{{ name }}" = "{{ value }}" } }  # this member repeats: one request for all keys
+RefuseValuesWith = "${"  # Doppler would read it as a reference
+
+[[Unset]]
+Request = "DELETE /v3/configs/config/secret?project={{ project }}&config={{ environment }}&name={{ name }}"

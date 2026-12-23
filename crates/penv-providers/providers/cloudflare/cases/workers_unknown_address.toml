@@ -1,0 +1,10 @@
+Source = "assumed"
+Name = "workers"
+
+[[Exchange]]
+Request = "GET /client/v4/accounts/acme/workers/scripts/api-production/settings"
+Status = 404
+Response = '{"success": false, "errors": [{"code": 10007, "message": "This Worker does not exist on your account."}], "messages": [], "result": null}'
+
+[Expect]
+Outcome = "not_found"

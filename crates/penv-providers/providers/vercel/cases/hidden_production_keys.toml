@@ -1,0 +1,26 @@
+# Vercel counts the keys it leaves out for this token.
+Source = "https://vercel.com/docs/rest-api/projects/retrieve-the-environment-variables-of-a-project-by-id-or-name"
+
+[[Exchange]]
+Request = "GET /v9/projects/api?slug=acme"
+Headers = { authorization = "Bearer {{ fake.token }}" }
+Status = 200
+Response = '{"id": "prj_1", "name": "api", "accountId": "team_1"}'
+
+[[Exchange]]
+Request = "GET /v1/env?projectId=prj_1&slug=acme"
+Headers = { authorization = "Bearer {{ fake.token }}" }
+Status = 200
+Response = '{"data": [], "pagination": {"count": 0, "next": null, "prev": null}}'
+
+[[Exchange]]
+Request = "GET /v10/projects/api/env?slug=acme"
+Headers = { authorization = "Bearer {{ fake.token }}" }
+Status = 200
+Response = '''
+{"envs": [
+  {"id": "env_a", "key": "DATABASE_URL", "type": "encrypted", "value": "{{ decoy.CIPHER }}", "target": ["production"], "decrypted": false, "customEnvironmentIds": []}
+], "pagination": {"count": 1, "next": null, "prev": null}, "hiddenProductionEnvCount": 2}'''
+
+[Expect]
+Outcome = "invalid_response"

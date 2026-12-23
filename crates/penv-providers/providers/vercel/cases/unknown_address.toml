@@ -1,0 +1,10 @@
+Source = "https://vercel.com/docs/rest-api/errors"
+
+[[Exchange]]
+Request = "GET /v9/projects/api?slug=acme"
+Headers = { authorization = "Bearer {{ fake.token }}" }
+Status = 404
+Response = '{"error": {"code": "not_found", "message": "Could not find the RESOURCE: ID"}}'
+
+[Expect]
+Outcome = "not_found"

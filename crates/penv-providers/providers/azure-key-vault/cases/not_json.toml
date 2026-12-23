@@ -1,0 +1,11 @@
+# A secret that holds one value, not keys.
+Source = "https://learn.microsoft.com/en-us/rest/api/keyvault/secrets/get-secret/get-secret"
+
+[[Exchange]]
+Request = "GET /secrets/api-production?api-version=2025-07-01"
+Status = 200
+Response = '''
+{"value": "{{ decoy.VALUE }}", "id": "https://myvault.vault.azure.net/secrets/api-production/version-1", "attributes": {"enabled": true}}'''
+
+[Expect]
+Outcome = "invalid_response"

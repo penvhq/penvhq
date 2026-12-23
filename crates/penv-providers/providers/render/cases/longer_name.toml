@@ -1,0 +1,23 @@
+# If the filter matched part of a name, the whole name still decides.
+Source = "assumed"
+
+[[Exchange]]
+Request = "GET /v1/env-groups?name=api-production&limit=100"
+Headers = { authorization = "Bearer {{ fake.token }}" }
+Status = 200
+Response = '[{"envGroup": {"id": "evg-0", "name": "api-production-old", "ownerId": "tea-fake", "serviceLinks": []}, "cursor": "c0"}, {"envGroup": {"id": "evg-1", "name": "api-production", "ownerId": "tea-fake", "serviceLinks": []}, "cursor": "c1"}]'
+
+[[Exchange]]
+Request = "GET /v1/env-groups?name=api-production&limit=100&cursor=c1"
+Headers = { authorization = "Bearer {{ fake.token }}" }
+Status = 200
+Response = '[]'
+
+[[Exchange]]
+Request = "GET /v1/env-groups/evg-1"
+Headers = { authorization = "Bearer {{ fake.token }}" }
+Status = 200
+Response = '{"id": "evg-1", "name": "api-production", "ownerId": "tea-fake", "envVars": [{"key": "DATABASE_URL", "value": "{{ fake.DATABASE_URL }}"}, {"key": "LOG_LEVEL", "value": "{{ fake.LOG_LEVEL }}"}], "secretFiles": [{"name": "cert.pem", "content": "{{ decoy.CERT }}"}]}'
+
+[Expect]
+Values = ["DATABASE_URL", "LOG_LEVEL"]

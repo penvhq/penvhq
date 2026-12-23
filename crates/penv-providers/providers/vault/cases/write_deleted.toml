@@ -1,0 +1,20 @@
+# Assumed: the API page does not show this answer. The review ran Vault 1.18.3 and `cas` held after a delete.
+Source = "assumed"
+Set = ["DATABASE_URL"]
+
+[Address]
+Org = "secret"
+
+[[Exchange]]
+Request = "GET /v1/secret/data/api/production"
+Status = 404
+Response = '{"data": {"data": null, "metadata": {"deletion_time": "2026-01-02T03:04:05Z", "destroyed": false, "version": 7}}}'
+
+[[Exchange]]  # the version in the 404 body, not 0
+Request = "POST /v1/secret/data/api/production"
+Body = '{"options": {"cas": 7}, "data": {"DATABASE_URL": "{{ fake.DATABASE_URL }}"}}'
+Status = 200
+Response = '{"data": {"version": 8}}'
+
+[Expect]
+Accepted = ["DATABASE_URL"]

@@ -1,0 +1,9 @@
+Source = "https://devcenter.heroku.com/articles/platform-api-reference#error-responses"
+
+[[Exchange]]
+Request = "GET /apps/api-production/config-vars"
+Status = 401
+Response = '{"id": "unauthorized", "message": "fake"}'
+
+[Expect]
+Outcome = "auth"

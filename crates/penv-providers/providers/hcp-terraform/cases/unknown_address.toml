@@ -1,0 +1,9 @@
+Source = "https://developer.hashicorp.com/terraform/cloud-docs/api-docs"
+
+[[Exchange]]
+Request = "GET /api/v2/organizations/acme/workspaces/api-production"
+Status = 404
+Response = '{"errors": [{"status": "404", "title": "not found"}]}'
+
+[Expect]
+Outcome = "not_found"

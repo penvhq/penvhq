@@ -1,0 +1,85 @@
+# @penv=cloudflare.workers:account/project
+# @penv=cloudflare.pages:account/project
+# account = the Cloudflare account id
+Title = "Cloudflare"
+Url = "https://api.cloudflare.com"
+Headers = { Authorization = "Bearer {{ token }}" }
+
+[Credential]
+token = "CLOUDFLARE_API_TOKEN"
+
+# ---------- Workers. The script is project-environment, as `wrangler --env` names it. ----------
+
+[[Store]]
+Name = "workers"
+Type = "secrets"  # penv does not write Workers variables, so plain keys are kept here too
+
+[[Store.Read]]  # names only
+Request = "GET /client/v4/accounts/{{ org }}/workers/scripts/{{ project }}-{{ environment }}/settings"
+VariablesAt = "/result/bindings/*"
+KeepIf = { "/type" = "secret_text" }  # the same list also holds databases, queues and more
+NameAt = "/name"
+ValueAt = "withheld"
+NextPage = "none"
+
+[[Store.Write]]  # deploys one new version of the Worker. Cloudflare takes at most 100 keys at a time.
+Request = "PATCH /client/v4/accounts/{{ org }}/workers/scripts/{{ project }}-{{ environment }}/secrets-bulk"
+Body = { secrets = { "{{ name }}" = { type = "secret_text", name = "{{ name }}", text = "{{ value }}" } } }
+
+[[Store.Unset]]
+Request = "DELETE /client/v4/accounts/{{ org }}/workers/scripts/{{ project }}-{{ environment }}/secrets/{{ name }}"
+
+[[Store]]
+Name = "workers"
+Type = "variables"
+# Read only: they belong to the Worker's own config file, and by default the next Wrangler deploy undoes a change made elsewhere.
+
+[[Store.Read]]  # the same request as above, so penv sends it once
+Request = "GET /client/v4/accounts/{{ org }}/workers/scripts/{{ project }}-{{ environment }}/settings"
+VariablesAt = "/result/bindings/*"
+KeepIf = { "/type" = "plain_text" }  # a JSON variable has its own type and is not read
+NameAt = "/name"
+ValueAt = "/text"
+NextPage = "none"
+
+# ---------- Pages. It has two environments: production and preview. ----------
+# Each holds secrets and variables in one list: writing a key as one type moves it.
+# A Wrangler file is the source of truth: its next deploy may undo a plain variable.
+
+[[Store]]
+Name = "pages"
+Type = "secrets"
+
+[[Store.Read]]
+Request = "GET /client/v4/accounts/{{ org }}/pages/projects/{{ project }}"
+VariablesAt = "/result/deployment_configs/{{ environment }}/env_vars/*"
+KeepIf = { "/type" = "secret_text" }
+ValueAt = "withheld"
+NextPage = "none"
+
+[[Store.Write]]  # used from the next deployment on. Keys left out stay: Wrangler sends one key at a time this way too.
+Request = "PATCH /client/v4/accounts/{{ org }}/pages/projects/{{ project }}"
+Body = { deployment_configs = { "{{ environment }}" = { env_vars = { "{{ name }}" = { type = "secret_text", value = "{{ value }}" } } } } }
+
+[[Store.Unset]]  # Pages deletes a key that is set to null
+Request = "PATCH /client/v4/accounts/{{ org }}/pages/projects/{{ project }}"
+Body = { deployment_configs = { "{{ environment }}" = { env_vars = { "{{ name }}" = "{{ null }}" } } } }
+
+[[Store]]
+Name = "pages"
+Type = "variables"
+
+[[Store.Read]]
+Request = "GET /client/v4/accounts/{{ org }}/pages/projects/{{ project }}"
+VariablesAt = "/result/deployment_configs/{{ environment }}/env_vars/*"
+KeepIf = { "/type" = "plain_text" }
+ValueAt = "/value"
+NextPage = "none"
+
+[[Store.Write]]
+Request = "PATCH /client/v4/accounts/{{ org }}/pages/projects/{{ project }}"
+Body = { deployment_configs = { "{{ environment }}" = { env_vars = { "{{ name }}" = { type = "plain_text", value = "{{ value }}" } } } } }
+
+[[Store.Unset]]
+Request = "PATCH /client/v4/accounts/{{ org }}/pages/projects/{{ project }}"
+Body = { deployment_configs = { "{{ environment }}" = { env_vars = { "{{ name }}" = "{{ null }}" } } } }

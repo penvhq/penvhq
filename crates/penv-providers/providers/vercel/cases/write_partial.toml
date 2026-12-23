@@ -1,0 +1,22 @@
+Source = "assumed"
+Existing = ["DATABASE_URL"]
+Set = ["DATABASE_URL", "STRIPE_KEY", "ZED"]
+
+[[Exchange]]
+Request = "PATCH /v9/projects/api/env/entry_id-DATABASE_URL?slug=acme"
+Headers = { authorization = "Bearer {{ fake.token }}" }
+Body = '{"value": "{{ fake.DATABASE_URL }}"}'
+Status = 200
+Response = '{}'
+
+[[Exchange]]
+Request = "POST /v10/projects/api/env?slug=acme"
+Headers = { authorization = "Bearer {{ fake.token }}" }
+Body = '{"key": "STRIPE_KEY", "value": "{{ fake.STRIPE_KEY }}", "type": "encrypted", "target": ["production"]}'
+Status = 429
+Response = '{}'
+
+[Expect]  # ZED was not sent
+Accepted = ["DATABASE_URL"]
+Refused = ["STRIPE_KEY"]
+Outcome = "rate_limited"

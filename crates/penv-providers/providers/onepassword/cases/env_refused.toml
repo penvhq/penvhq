@@ -1,0 +1,22 @@
+Source = "https://www.1password.dev/connect/api-reference/get-vault-item-by-id"
+
+[[Exchange]]
+Request = 'GET /v1/vaults?filter=name eq "acme"'
+Status = 200
+Response = '''
+[{"id": "vault-1", "name": "acme"}]'''
+
+[[Exchange]]
+Request = 'GET /v1/vaults/vault-1/items?filter=title eq "api/production"'
+Status = 200
+Response = '''
+[{"id": "item-1", "title": "api/production", "vault": {"id": "vault-1"}}]'''
+
+[[Exchange]]
+Request = 'GET /v1/vaults/vault-1/items/item-1'
+Status = 403
+Response = '''
+{"status": 403, "message": "vault vault-1 is not in scope"}'''
+
+[Expect]
+Outcome = "denied"

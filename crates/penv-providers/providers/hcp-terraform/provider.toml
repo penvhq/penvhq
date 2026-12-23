@@ -1,0 +1,42 @@
+# https://developer.hashicorp.com/terraform/cloud-docs/api-docs/workspace-variables
+# https://developer.hashicorp.com/terraform/cloud-docs/api-docs/variable-sets
+Title = "HCP Terraform"
+Url = "{{ domain }}"
+Headers = { Authorization = "Bearer {{ token }}", Content-Type = "application/vnd.api+json" }
+
+[Credential]
+token = "TFE_TOKEN"
+
+[Setting]
+domain = { Env = "TFE_ADDRESS", Default = "https://app.terraform.io" }
+
+[[Read]]  # workspace = project-environment
+Request = "GET /api/v2/organizations/{{ org }}/workspaces/{{ project }}-{{ environment }}"
+Capture = { workspace_id = "/data/id" }
+
+[[Read]]  # any set fails the read: its keys are not in the list below. Read variables permission shows applied sets
+Request = "GET /api/v2/workspaces/{{ workspace_id }}/varsets"
+FailIfFound = "/data/*"
+
+[[Read]]  # "terraform" ones are inputs; this page's docs show no paging, so this is how HashiCorp's own client pages it
+Request = "GET /api/v2/workspaces/{{ workspace_id }}/vars?page[number]={{ next_page }}"
+VariablesAt = "/data/*"
+NameAt = "/attributes/key"
+ValueAt = "/attributes/value"
+Capture = { var_id = "/id" }
+KeepIf = { "/attributes/category" = "env" }
+ValueWithheldIf = { "/attributes/sensitive" = true }
+NextPage = "/meta/pagination/next-page"
+
+[[Write]]
+OnlyIf = "variable_missing"
+Request = "POST /api/v2/workspaces/{{ workspace_id }}/vars"
+Body = { data = { type = "vars", attributes = { key = "{{ name }}", value = "{{ value }}", category = "env", sensitive = true } } }
+
+[[Write]]  # sensitive again: left out, a readable variable would stay readable
+OnlyIf = "variable_exists"
+Request = "PATCH /api/v2/workspaces/{{ workspace_id }}/vars/{{ var_id }}"
+Body = { data = { type = "vars", id = "{{ var_id }}", attributes = { value = "{{ value }}", sensitive = true } } }
+
+[[Unset]]
+Request = "DELETE /api/v2/workspaces/{{ workspace_id }}/vars/{{ var_id }}"

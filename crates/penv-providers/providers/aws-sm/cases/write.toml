@@ -1,0 +1,27 @@
+Source = "https://docs.aws.amazon.com/secretsmanager/latest/apireference/API_UpdateSecretVersionStage.html"
+Existing = ["PASSWORD"]
+Set = ["PASSWORD"]
+
+[[Exchange]]
+Request = "POST /"
+Headers = { content-type = "application/x-amz-json-1.1", x-amz-target = "secretsmanager.GetSecretValue" }
+Body = '{"SecretId": "acme/api/production"}'
+Status = 200
+Response = '{"Name": "acme/api/production", "SecretString": "{\"PASSWORD\": \"{{ decoy.PASSWORD | json }}\", \"PORT\": 5432}", "VersionId": "version-1", "VersionStages": ["AWSCURRENT"]}'
+
+[[Exchange]]
+Request = "POST /"
+Headers = { content-type = "application/x-amz-json-1.1", x-amz-target = "secretsmanager.PutSecretValue" }
+Body = '{"SecretId": "acme/api/production", "SecretString": "{\"PASSWORD\":\"{{ fake.PASSWORD | json }}\",\"PORT\":5432}", "ClientRequestToken": "{{ fake.request_id }}", "VersionStages": ["PENV_PENDING"]}'
+Status = 200
+Response = '{"Name": "acme/api/production", "VersionId": "{{ fake.request_id }}", "VersionStages": ["PENV_PENDING"]}'
+
+[[Exchange]]
+Request = "POST /"
+Headers = { content-type = "application/x-amz-json-1.1", x-amz-target = "secretsmanager.UpdateSecretVersionStage" }
+Body = '{"SecretId": "acme/api/production", "VersionStage": "AWSCURRENT", "MoveToVersionId": "{{ fake.request_id }}", "RemoveFromVersionId": "version-1"}'
+Status = 200
+Response = '{"Name": "acme/api/production"}'
+
+[Expect]
+Accepted = ["PASSWORD"]

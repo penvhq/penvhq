@@ -1,0 +1,12 @@
+Source = "https://infisical.com/docs/api-reference/endpoints/secrets/create-many"
+Set = ["STRIPE_KEY"]
+
+[[Exchange]]
+Request = "POST /api/v4/secrets/batch"
+Headers = { authorization = "Bearer {{ fake.token }}" }
+Body = '{"projectId": "api", "environment": "production", "secrets": [{"secretKey": "STRIPE_KEY", "secretValue": "{{ fake.STRIPE_KEY }}"}]}'
+Status = 200
+Response = '{"secrets": [{"secretKey": "STRIPE_KEY", "version": 1}]}'
+
+[Expect]
+Accepted = ["STRIPE_KEY"]

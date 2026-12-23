@@ -1,0 +1,15 @@
+# 404 when the token may read variables and not write them.
+Source = "https://developer.hashicorp.com/terraform/cloud-docs/api-docs"
+Existing = ["DATABASE_URL"]
+Set = ["DATABASE_URL"]
+
+[[Exchange]]
+Request = "PATCH /api/v2/workspaces/workspace_id/vars/var_id-DATABASE_URL"
+Headers = { authorization = "Bearer {{ fake.token }}", content-type = "application/vnd.api+json" }
+Body = '{"data": {"type": "vars", "id": "var_id-DATABASE_URL", "attributes": {"value": "{{ fake.DATABASE_URL }}", "sensitive": true}}}'
+Status = 404
+Response = '{"errors": [{"status": "404", "title": "{{ fake.DATABASE_URL }}"}]}'
+
+[Expect]
+Refused = ["DATABASE_URL"]
+Outcome = "not_found"

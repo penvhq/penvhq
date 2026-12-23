@@ -1,0 +1,9 @@
+Source = "assumed"
+
+[[Exchange]]
+Request = "GET /2.0/repositories/acme/api/environments"
+Status = 401
+Response = '{"type": "error", "error": {"message": "Token is invalid, expired, or not supported for this endpoint."}}'
+
+[Expect]
+Outcome = "auth"

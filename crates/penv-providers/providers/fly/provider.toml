@@ -1,0 +1,22 @@
+# https://docs.fly.io/api/machines/openapi.json
+# one app per environment, named project-environment
+Title = "Fly.io"
+Url = "https://api.machines.dev"
+Headers = { Authorization = "Bearer {{ token }}" }
+
+[Credential]
+token = "FLY_API_TOKEN"
+
+[[Read]]  # values are only given to the app's own Machines
+Request = "GET /v1/apps/{{ project }}-{{ environment }}/secrets"
+VariablesAt = "/secrets/*"
+NameAt = "/name"
+ValueAt = "withheld"
+NextPage = "none"
+
+[[Write]]  # Machines see it at their next update; keys not named here stay
+Request = "POST /v1/apps/{{ project }}-{{ environment }}/secrets"
+Body = { values = { "{{ name }}" = "{{ value }}" } }
+
+[[Unset]]
+Request = "DELETE /v1/apps/{{ project }}-{{ environment }}/secrets/{{ name }}"

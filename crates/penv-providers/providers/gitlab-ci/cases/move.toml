@@ -1,0 +1,17 @@
+# Readable until now. Both lists are one place, so the write is the move and nothing is deleted.
+Source = "https://docs.gitlab.com/api/project_level_variables/"
+Existing = { variables = ["STRIPE_KEY"] }
+Set = ["STRIPE_KEY"]
+
+[Address]
+Project = "7"
+
+[[Exchange]]
+Request = "PUT /api/v4/projects/7/variables/STRIPE_KEY?filter[environment_scope]=production"
+Headers = { authorization = "Bearer {{ fake.token }}" }
+Body = '{"value": "{{ fake.STRIPE_KEY }}", "masked": true, "raw": true}'
+Status = 200
+Response = '{}'
+
+[Expect]
+Accepted = ["STRIPE_KEY"]

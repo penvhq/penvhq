@@ -1,0 +1,17 @@
+Title = "Azure Key Vault"
+Url = "{{ addr }}"
+Headers = { Authorization = "Bearer {{ token }}" }
+
+[Credential]
+token = "AZURE_KEYVAULT_TOKEN"  # an access token for https://vault.azure.net
+
+[Setting]
+addr = "AZURE_KEYVAULT_URL"  # https://<vault>.vault.azure.net
+
+[[Read]]  # the secret project-environment holds every key as JSON: secret names take no "_"
+Request = "GET /secrets/{{ project }}-{{ environment }}?api-version=2025-07-01"
+VariablesAt = "/*"
+JsonVariablesIn = "value"
+NextPage = "none"
+
+# Read only: Set Secret takes no condition, so a change made in between would be lost.

@@ -1,0 +1,12 @@
+Source = "https://docs.fly.io/api/machines/openapi.json"
+Existing = ["OLD_TOKEN"]
+Unset = ["OLD_TOKEN"]
+
+[[Exchange]]
+Request = "DELETE /v1/apps/api-production/secrets/OLD_TOKEN"
+Headers = { authorization = "Bearer {{ fake.token }}" }
+Status = 200
+Response = '{"version": 3}'
+
+[Expect]
+Accepted = ["OLD_TOKEN"]

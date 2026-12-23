@@ -1,0 +1,9 @@
+Source = "https://docs.fly.io/machines/api/working-with-machines-api"
+
+[[Exchange]]
+Request = "GET /v1/apps/api-production/secrets"
+Status = 404
+Response = '{"error": "fake"}'
+
+[Expect]
+Outcome = "not_found"

@@ -1,0 +1,15 @@
+Source = "https://circleci.com/docs/api/v2/"
+Existing = ["OLD_TOKEN"]
+Unset = ["OLD_TOKEN"]
+
+[Address]
+Org = "org-1"
+
+[[Exchange]]
+Request = "DELETE /api/v2/context/context_id/environment-variable/OLD_TOKEN"
+Headers = { circle-token = "{{ fake.token }}" }
+Status = 200
+Response = '{"message": "Environment variable deleted."}'
+
+[Expect]
+Accepted = ["OLD_TOKEN"]

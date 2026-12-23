@@ -1,0 +1,16 @@
+# penv does not create the context: make api-production in CircleCI first.
+Source = "https://circleci.com/docs/api/v2/"
+
+[Address]
+Org = "org-1"
+
+[[Exchange]]
+Request = "GET /api/v2/context?owner-id=org-1"
+Status = 200
+Response = '''
+{"items": [
+  {"id": "context-2", "name": "api-staging", "created_at": "2015-09-21T17:29:21.042Z"}
+], "next_page_token": null}'''
+
+[Expect]
+Outcome = "not_found"

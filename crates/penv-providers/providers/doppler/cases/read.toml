@@ -1,0 +1,14 @@
+Source = "https://docs.doppler.com/reference/secrets-list"
+
+[[Exchange]]
+Request = "GET /v3/configs/config/secrets?project=api&config=production&include_managed_secrets=false"
+Headers = { authorization = "Bearer {{ fake.token }}" }
+Status = 200
+Response = '''
+{"secrets": {
+  "DATABASE": {"raw": "{{ decoy.DATABASE }}", "computed": "{{ fake.DATABASE }}", "note": "", "rawVisibility": {"type": "restricted"}, "computedVisibility": {"type": "restricted"}},
+  "USER": {"raw": "{{ fake.USER }}", "computed": "{{ fake.USER }}", "note": "", "rawVisibility": {"type": "unmasked"}, "computedVisibility": {"type": "unmasked"}}
+}}'''
+
+[Expect]
+Values = ["DATABASE", "USER"]

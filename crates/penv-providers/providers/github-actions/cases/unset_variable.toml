@@ -1,0 +1,11 @@
+Source = "https://docs.github.com/en/rest/actions/variables"
+Existing = { variables = ["LOG_LEVEL"], secrets = ["DATABASE_URL"] }
+Unset = ["LOG_LEVEL"]
+
+[[Exchange]]
+Request = "DELETE /repos/acme/api/environments/production/variables/LOG_LEVEL"
+Status = 204
+Response = ""
+
+[Expect]
+Accepted = ["LOG_LEVEL"]

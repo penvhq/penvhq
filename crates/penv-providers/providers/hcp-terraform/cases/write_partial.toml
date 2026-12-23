@@ -1,0 +1,22 @@
+Source = "assumed"
+Existing = ["DATABASE_URL"]
+Set = ["DATABASE_URL", "STRIPE_KEY", "ZED"]
+
+[[Exchange]]
+Request = "PATCH /api/v2/workspaces/workspace_id/vars/var_id-DATABASE_URL"
+Headers = { authorization = "Bearer {{ fake.token }}", content-type = "application/vnd.api+json" }
+Body = '{"data": {"type": "vars", "id": "var_id-DATABASE_URL", "attributes": {"value": "{{ fake.DATABASE_URL }}", "sensitive": true}}}'
+Status = 200
+Response = '{"data": {"id": "x", "type": "vars"}}'
+
+[[Exchange]]
+Request = "POST /api/v2/workspaces/workspace_id/vars"
+Headers = { authorization = "Bearer {{ fake.token }}", content-type = "application/vnd.api+json" }
+Body = '{"data": {"type": "vars", "attributes": {"key": "STRIPE_KEY", "value": "{{ fake.STRIPE_KEY }}", "category": "env", "sensitive": true}}}'
+Status = 429
+Response = '{"errors": [{"status": 429, "title": "Too many requests"}]}'
+
+[Expect]  # ZED was not sent
+Accepted = ["DATABASE_URL"]
+Refused = ["STRIPE_KEY"]
+Outcome = "rate_limited"

@@ -1,0 +1,13 @@
+Source = "https://infisical.com/docs/api-reference/endpoints/secrets/delete-many"
+Existing = ["OLD_TOKEN", "OLD_URL"]
+Unset = ["OLD_TOKEN", "OLD_URL"]
+
+[[Exchange]]
+Request = "DELETE /api/v4/secrets/batch"
+Headers = { authorization = "Bearer {{ fake.token }}" }
+Body = '{"projectId": "api", "environment": "production", "secrets": [{"secretKey": "OLD_TOKEN"}, {"secretKey": "OLD_URL"}]}'
+Status = 200
+Response = '{"secrets": [{"secretKey": "OLD_TOKEN", "version": 3}, {"secretKey": "OLD_URL", "version": 1}]}'
+
+[Expect]
+Accepted = ["OLD_TOKEN", "OLD_URL"]

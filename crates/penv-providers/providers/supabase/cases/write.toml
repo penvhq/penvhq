@@ -1,0 +1,14 @@
+# One request for all, new and existing.
+Source = "https://supabase.com/docs/reference/api/v1-bulk-create-secrets"
+Existing = ["DATABASE_URL"]
+Set = ["DATABASE_URL", "STRIPE_KEY"]
+
+[[Exchange]]
+Request = "POST /v1/projects/ref/secrets"
+Headers = { authorization = "Bearer {{ fake.token }}" }
+Body = '[{"name": "DATABASE_URL", "value": "{{ fake.DATABASE_URL }}"}, {"name": "STRIPE_KEY", "value": "{{ fake.STRIPE_KEY }}"}]'
+Status = 201
+Response = ''
+
+[Expect]
+Accepted = ["DATABASE_URL", "STRIPE_KEY"]

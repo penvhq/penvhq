@@ -1,0 +1,18 @@
+# A token that reads environments and not their variables fails the read, and is not an empty list.
+Source = "assumed"
+
+[[Exchange]]
+Request = "GET /2.0/repositories/acme/api/environments"
+Status = 200
+Response = '''
+{"page": 1, "pagelen": 100, "size": 1, "values": [
+  {"type": "deployment_environment", "uuid": "{environment-1}", "name": "production"}
+]}'''
+
+[[Exchange]]
+Request = "GET /2.0/repositories/acme/api/deployments_config/environments/{environment-1}/variables?pagelen=100"
+Status = 403
+Response = '{"type": "error", "error": {"message": "Your credentials lack one or more required privilege scopes."}}'
+
+[Expect]
+Outcome = "denied"

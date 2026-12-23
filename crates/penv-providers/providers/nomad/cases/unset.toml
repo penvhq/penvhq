@@ -1,0 +1,21 @@
+Source = "https://developer.hashicorp.com/nomad/api-docs/variables/variables"
+Existing = ["OLD_TOKEN"]
+Unset = ["OLD_TOKEN"]
+
+[Address]
+Org = "prod"
+
+[[Exchange]]
+Request = "GET /v1/var/api/production?namespace=prod"
+Status = 200
+Response = '{"Namespace": "prod", "Path": "api/production", "ModifyIndex": 1457, "Items": {"OLD_TOKEN": "{{ decoy.OLD_TOKEN }}", "OTHER_TEAM": "{{ fake.OTHER_TEAM }}"}}'
+
+# the same write as a set, with the key left out
+[[Exchange]]
+Request = "PUT /v1/var/api/production?namespace=prod&cas=1457"
+Body = '{"Items": {"OTHER_TEAM": "{{ fake.OTHER_TEAM }}"}}'
+Status = 200
+Response = '{"Path": "api/production", "ModifyIndex": 1460, "Items": {"OTHER_TEAM": "{{ fake.OTHER_TEAM }}"}}'
+
+[Expect]
+Accepted = ["OLD_TOKEN"]

@@ -1,0 +1,12 @@
+Source = "assumed"  # the page documents no error; a read-only service token is the usual cause
+Set = ["DATABASE_URL"]
+
+[[Exchange]]
+Request = "POST /v3/configs/config/secrets"
+Body = '{"project": "api", "config": "production", "secrets": {"DATABASE_URL": "{{ fake.DATABASE_URL }}"}}'
+Status = 403
+Response = '{"messages": ["cannot write {{ fake.DATABASE_URL }}"], "success": false}'  # echoed on purpose: no error may show it
+
+[Expect]
+Refused = ["DATABASE_URL"]
+Outcome = "denied"

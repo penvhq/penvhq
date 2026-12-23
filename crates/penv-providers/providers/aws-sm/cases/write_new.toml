@@ -1,0 +1,19 @@
+Source = "https://docs.aws.amazon.com/secretsmanager/latest/apireference/API_CreateSecret.html"
+Set = ["PASSWORD"]
+
+[[Exchange]]
+Request = "POST /"
+Headers = { x-amz-target = "secretsmanager.GetSecretValue" }
+Body = '{"SecretId": "acme/api/production"}'
+Status = 400
+Response = '{"__type": "ResourceNotFoundException"}'
+
+[[Exchange]]
+Request = "POST /"
+Headers = { content-type = "application/x-amz-json-1.1", x-amz-target = "secretsmanager.CreateSecret" }
+Body = '{"Name": "acme/api/production", "SecretString": "{\"PASSWORD\":\"{{ fake.PASSWORD | json }}\"}", "ClientRequestToken": "{{ fake.request_id }}"}'
+Status = 200
+Response = '{"Name": "acme/api/production", "VersionId": "{{ fake.request_id }}"}'
+
+[Expect]
+Accepted = ["PASSWORD"]

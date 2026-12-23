@@ -1,0 +1,10 @@
+Title = "1Password (service account)"
+
+[Credential]
+token = "OP_SERVICE_ACCOUNT_TOKEN"
+
+[[Read]]  # vault = org, item title = project/environment
+Run = ["op", "item", "get", "{{ project }}/{{ environment }}", "--vault", "{{ org }}", "--format", "json", "--reveal", "--cache=false"]
+VariablesAt = "/fields/*"
+NameAt = "/label"
+ValueAt = "/value"

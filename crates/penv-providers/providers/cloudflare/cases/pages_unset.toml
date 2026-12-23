@@ -1,0 +1,14 @@
+# penv unset LOG_LEVEL: only the store that holds the key is asked.
+Source = "https://developers.cloudflare.com/api/resources/pages/subresources/projects/methods/edit/"
+Name = "pages"
+Unset = ["LOG_LEVEL"]
+Existing = { variables = ["LOG_LEVEL"], secrets = ["DATABASE_URL"] }
+
+[[Exchange]]
+Request = "PATCH /client/v4/accounts/acme/pages/projects/api"
+Body = '{"deployment_configs": {"production": {"env_vars": {"LOG_LEVEL": null}}}}'
+Status = 200
+Response = '{"success": true, "result": {}}'
+
+[Expect]
+Accepted = ["LOG_LEVEL"]

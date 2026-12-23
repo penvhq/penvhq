@@ -1,0 +1,12 @@
+Source = "https://github.com/bitwarden/sdk-sm/blob/main/crates/bws/src/main.rs"
+
+[Address]
+Environment = "e325ea69-a3ab-4dff-836f-b02e013fe530"
+
+[[Exchange]]
+Run = ["bws", "secret", "list", "e325ea69-a3ab-4dff-836f-b02e013fe530", "--output", "json"]
+Exit = 1
+Response = ""
+
+[Expect]
+Outcome = "program_failed"

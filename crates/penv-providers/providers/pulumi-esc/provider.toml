@@ -1,0 +1,21 @@
+# https://www.pulumi.com/docs/reference/cloud-rest-api/environments/
+# environmentVariables is what is read. A "files" entry is also a variable, holding the path
+# of a file that `esc run` writes; penv writes none, so an environment with one fails:
+# https://github.com/pulumi/esc/blob/main/environment.go
+Title = "Pulumi ESC"
+Url = "https://api.pulumi.com"
+Headers = { Accept = "application/vnd.pulumi+8", Content-Type = "application/json", Authorization = "token {{ token }}" }
+
+[Credential]
+token = "PULUMI_ACCESS_TOKEN"
+
+[[Read]]  # opening resolves every import and provider, and answers with a session
+Request = "POST /api/esc/environments/{{ org }}/{{ project }}/{{ environment }}/open"
+Capture = { session = "/id" }
+
+[[Read]]
+Request = "GET /api/esc/environments/{{ org }}/{{ project }}/{{ environment }}/open/{{ session }}"
+VariablesAt = "/properties/environmentVariables/value/*"
+ValueAt = "/value"
+FailIfFound = "/properties/files/value/*"
+NextPage = "none"

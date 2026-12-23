@@ -1,0 +1,14 @@
+# Both types share one list, so writing the secret replaces the readable variable. No delete follows.
+Source = "https://developers.cloudflare.com/api/resources/pages/subresources/projects/methods/edit/"
+Name = "pages"
+Set = ["STRIPE_KEY"]
+Existing = { variables = ["STRIPE_KEY"] }
+
+[[Exchange]]
+Request = "PATCH /client/v4/accounts/acme/pages/projects/api"
+Body = '{"deployment_configs": {"production": {"env_vars": {"STRIPE_KEY": {"type": "secret_text", "value": "{{ fake.STRIPE_KEY }}"}}}}}'
+Status = 200
+Response = '{"success": true, "errors": [], "messages": [], "result": {}}'
+
+[Expect]
+Accepted = ["STRIPE_KEY"]

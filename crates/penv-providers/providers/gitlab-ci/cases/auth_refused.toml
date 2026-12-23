@@ -1,0 +1,13 @@
+Source = "https://docs.gitlab.com/api/rest/troubleshooting/"
+
+[Address]
+Project = "7"
+
+[[Exchange]]
+Request = "GET /api/v4/projects/7/variables?per_page=100"
+Headers = { authorization = "Bearer {{ fake.token }}" }
+Status = 401
+Response = '{"message": "401 Unauthorized"}'
+
+[Expect]
+Outcome = "auth"

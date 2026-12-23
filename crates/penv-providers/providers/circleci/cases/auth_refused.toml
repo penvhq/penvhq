@@ -1,0 +1,12 @@
+Source = "https://circleci.com/docs/api/v2/"
+
+[Address]
+Org = "org-1"
+
+[[Exchange]]
+Request = "GET /api/v2/context?owner-id=org-1"
+Status = 401
+Response = '{"message": "Invalid token provided."}'
+
+[Expect]
+Outcome = "auth"

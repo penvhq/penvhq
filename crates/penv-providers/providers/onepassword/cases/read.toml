@@ -1,0 +1,31 @@
+Source = "https://www.1password.dev/connect/api-reference/get-vault-item-by-id"
+
+[[Exchange]]
+Request = 'GET /v1/vaults?filter=name eq "acme"'
+Headers = { authorization = "Bearer {{ fake.token }}" }
+Status = 200
+Response = '''
+[{"id": "vault-1", "name": "acme"}]'''
+
+[[Exchange]]
+Request = 'GET /v1/vaults/vault-1/items?filter=title eq "api/production"'
+Headers = { authorization = "Bearer {{ fake.token }}" }
+Status = 200
+Response = '''
+[{"id": "item-1", "title": "api/production", "vault": {"id": "vault-1"}}]'''
+
+[[Exchange]]
+Request = 'GET /v1/vaults/vault-1/items/item-1'
+Headers = { authorization = "Bearer {{ fake.token }}" }
+Status = 200
+Response = '''
+{"id": "item-1", "title": "api/production", "fields": [
+  {"id": "f1", "type": "CONCEALED", "label": "DATABASE_URL", "value": "{{ fake.DATABASE_URL }}"},
+  {"id": "f2", "type": "CONCEALED", "label": "Recovery Key", "value": "{{ decoy.RECOVERY }}"},
+  {"id": "f3", "type": "STRING", "label": "UNFILLED"}
+]}'''
+
+[Expect]
+Values = ["DATABASE_URL"]
+Unset = ["UNFILLED"]
+Skipped = ["Recovery Key"]

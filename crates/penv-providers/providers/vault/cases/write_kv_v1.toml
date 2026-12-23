@@ -1,0 +1,21 @@
+# Assumed: from the review, which ran a KV v1 mount: 204, `cas` ignored, the wrapper stored as the secret.
+Source = "assumed"
+Set = ["DATABASE_URL"]
+
+[Address]
+Org = "secret"
+
+[[Exchange]]
+Request = "GET /v1/secret/data/api/production"
+Status = 404
+Response = '{"errors": []}'
+
+[[Exchange]]
+Request = "POST /v1/secret/data/api/production"
+Body = '{"options": {"cas": 0}, "data": {"DATABASE_URL": "{{ fake.DATABASE_URL }}"}}'
+Status = 204
+Response = ""
+
+[Expect]
+Refused = ["DATABASE_URL"]
+Outcome = "invalid_response"

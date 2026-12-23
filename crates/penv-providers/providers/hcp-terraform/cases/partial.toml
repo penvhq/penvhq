@@ -1,0 +1,16 @@
+# Keys of a variable set reach the workspace and are not in its own list.
+Source = "https://developer.hashicorp.com/terraform/cloud-docs/api-docs/variable-sets"
+
+[[Exchange]]
+Request = "GET /api/v2/organizations/acme/workspaces/api-production"
+Headers = { authorization = "Bearer {{ fake.token }}", content-type = "application/vnd.api+json" }
+Status = 200
+Response = '{"data": {"id": "ws-fake", "type": "workspaces"}}'
+
+[[Exchange]]
+Request = "GET /api/v2/workspaces/ws-fake/varsets"
+Status = 200
+Response = '{"data": [{"id": "varset-fake", "type": "varsets", "attributes": {"name": "shared", "global": true, "priority": false, "var-count": 1}}]}'
+
+[Expect]
+Outcome = "invalid_response"

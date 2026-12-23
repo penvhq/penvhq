@@ -1,0 +1,11 @@
+Source = "https://vercel.com/docs/rest-api/projects/remove-an-environment-variable"
+Existing = ["OLD_TOKEN"]
+Unset = ["OLD_TOKEN"]
+
+[[Exchange]]
+Request = "DELETE /v9/projects/api/env/entry_id-OLD_TOKEN?slug=acme"
+Status = 200
+Response = '{}'
+
+[Expect]
+Accepted = ["OLD_TOKEN"]

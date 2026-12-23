@@ -1,0 +1,16 @@
+# One listed key that cannot be read fails the read: it is never left out.
+Source = "assumed"
+
+[[Exchange]]
+Request = "GET /v1/projects/api/secrets"
+Status = 200
+Response = '''
+{"secrets": [{"name": "projects/item-1/secrets/production_API_KEY"}]}'''
+
+[[Exchange]]
+Request = "GET /v1/projects/api/secrets/production_API_KEY/versions/latest:access"
+Status = 404
+Response = '{"error": {"code": 404, "message": "request failed", "status": "NOT_FOUND"}}'
+
+[Expect]
+Outcome = "not_found"

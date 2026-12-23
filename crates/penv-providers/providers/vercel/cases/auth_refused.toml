@@ -1,0 +1,11 @@
+# Vercel answers 403 for a bad token.
+Source = "https://vercel.com/docs/rest-api/errors"
+
+[[Exchange]]
+Request = "GET /v9/projects/api?slug=acme"
+Headers = { authorization = "Bearer {{ fake.token }}" }
+Status = 403
+Response = '{"error": {"code": "forbidden", "message": "Not authorized"}}'
+
+[Expect]
+Outcome = "denied"

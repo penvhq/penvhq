@@ -1,0 +1,27 @@
+# 400 comes from the plugin source, path_data.go: the API page names no status.
+Source = "https://github.com/hashicorp/vault-plugin-secrets-kv/blob/main/path_data.go"
+Existing = ["DATABASE_URL"]
+Set = ["DATABASE_URL"]
+
+[Address]
+Org = "secret"
+
+[[Exchange]]
+Request = "GET /v1/secret/data/api/production"
+Status = 200
+Response = '{"data": {"data": {"DATABASE_URL": "{{ decoy.DATABASE_URL }}"}, "metadata": {"version": 7}}}'
+
+[[Exchange]]
+Request = "POST /v1/secret/data/api/production"
+Body = '{"options": {"cas": 7}, "data": {"DATABASE_URL": "{{ fake.DATABASE_URL }}"}}'
+Status = 400
+Response = '{"errors": ["check-and-set parameter did not match the current version"]}'
+
+[[Exchange]]  # penv looks again: this key is no longer what the plan showed, so it stops
+Request = "GET /v1/secret/data/api/production"
+Status = 200
+Response = '{"data": {"data": {"DATABASE_URL": "{{ decoy.SOMEONE_ELSE }}"}, "metadata": {"version": 8}}}'
+
+[Expect]
+Refused = ["DATABASE_URL"]
+Outcome = "conflict"

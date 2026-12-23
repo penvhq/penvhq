@@ -1,0 +1,17 @@
+# A linked variable of the team reaches the project and is not in its list.
+Source = "https://vercel.com/docs/rest-api/environment/lists-all-shared-environment-variables-for-a-team"
+
+[[Exchange]]
+Request = "GET /v9/projects/api?slug=acme"
+Headers = { authorization = "Bearer {{ fake.token }}" }
+Status = 200
+Response = '{"id": "prj_1", "name": "api", "accountId": "team_1"}'
+
+[[Exchange]]
+Request = "GET /v1/env?projectId=prj_1&slug=acme"
+Headers = { authorization = "Bearer {{ fake.token }}" }
+Status = 200
+Response = '{"data": [{"id": "env_t", "key": "TEAM_TOKEN", "type": "encrypted", "target": ["production"], "projectId": ["prj_1"], "value": "{{ decoy.TEAM_TOKEN }}", "decrypted": false}], "pagination": {"count": 1, "next": null, "prev": null}}'
+
+[Expect]
+Outcome = "invalid_response"

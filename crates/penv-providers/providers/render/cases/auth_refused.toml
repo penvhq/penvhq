@@ -1,0 +1,9 @@
+Source = "https://api-docs.render.com/reference/list-env-groups"
+
+[[Exchange]]
+Request = "GET /v1/env-groups?name=api-production&limit=100"
+Status = 401
+Response = '{"message": "fake"}'
+
+[Expect]
+Outcome = "auth"

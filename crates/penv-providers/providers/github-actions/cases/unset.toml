@@ -1,0 +1,11 @@
+Source = "https://docs.github.com/en/rest/actions/secrets"
+Existing = { secrets = ["OLD_TOKEN"] }
+Unset = ["OLD_TOKEN"]
+
+[[Exchange]]
+Request = "DELETE /repos/acme/api/environments/production/secrets/OLD_TOKEN"
+Status = 204
+Response = ""
+
+[Expect]
+Accepted = ["OLD_TOKEN"]

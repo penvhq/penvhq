@@ -1,0 +1,9 @@
+Source = "https://infisical.com/docs/api-reference/overview/errors"
+
+[[Exchange]]
+Request = "GET /api/v4/secrets?projectId=api&environment=production"
+Status = 429
+Response = '{"reqId": "req-abc123", "statusCode": 429, "message": "refused", "error": "RateLimitExceeded"}'
+
+[Expect]
+Outcome = "rate_limited"

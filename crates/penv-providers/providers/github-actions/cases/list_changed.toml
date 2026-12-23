@@ -1,0 +1,36 @@
+# A secret was added while penv read the pages, so one could have been missed.
+Source = "assumed"
+
+[[Exchange]]
+Request = "GET /repos/acme/api/environments/production/secrets?per_page=100"
+Headers = { authorization = "Bearer {{ fake.token }}", accept = "application/vnd.github+json", x-github-api-version = "2022-11-28" }
+Status = 200
+Response = '''
+{"total_count": 1, "secrets": [
+  {"name": "DATABASE_URL", "created_at": "2019-08-10T14:59:22Z", "updated_at": "2020-01-10T14:59:22Z"}
+]}'''
+
+[[Exchange]]
+Request = "GET /repos/acme/api/environments/production/secrets?per_page=100&page=2"
+Headers = { authorization = "Bearer {{ fake.token }}", accept = "application/vnd.github+json", x-github-api-version = "2022-11-28" }
+Status = 200
+Response = '{"total_count": 1, "secrets": []}'
+
+[[Exchange]]
+Request = "GET /repos/acme/api/environments/production/secrets?per_page=100"
+Headers = { authorization = "Bearer {{ fake.token }}", accept = "application/vnd.github+json", x-github-api-version = "2022-11-28" }
+Status = 200
+Response = '''
+{"total_count": 2, "secrets": [
+  {"name": "DATABASE_URL", "created_at": "2019-08-10T14:59:22Z", "updated_at": "2020-01-10T14:59:22Z"},
+  {"name": "STRIPE_KEY", "created_at": "2019-08-10T14:59:22Z", "updated_at": "2020-01-10T14:59:22Z"}
+]}'''
+
+[[Exchange]]
+Request = "GET /repos/acme/api/environments/production/secrets?per_page=100&page=2"
+Headers = { authorization = "Bearer {{ fake.token }}", accept = "application/vnd.github+json", x-github-api-version = "2022-11-28" }
+Status = 200
+Response = '{"total_count": 2, "secrets": []}'
+
+[Expect]
+Outcome = "invalid_response"

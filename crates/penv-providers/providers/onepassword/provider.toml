@@ -1,0 +1,28 @@
+Title = "1Password Connect"
+Url = "{{ host }}"
+Headers = { Authorization = "Bearer {{ token }}" }
+
+[Credential]
+token = "OP_CONNECT_TOKEN"
+
+[Setting]
+host = "OP_CONNECT_HOST"
+
+# Both lists are "none": the Connect API takes a filter and no page parameter on them.
+[[Read]]  # org = vault name
+Request = 'GET /v1/vaults?filter=name eq "{{ org }}"'
+Capture = { vault_id = "/*/id" }  # exactly one match, or the read fails
+NextPage = "none"
+
+[[Read]]  # item title = project/environment
+Request = 'GET /v1/vaults/{{ vault_id }}/items?filter=title eq "{{ project }}/{{ environment }}"'
+Capture = { item_id = "/*/id" }
+NextPage = "none"
+
+[[Read]]
+Request = "GET /v1/vaults/{{ vault_id }}/items/{{ item_id }}"
+FailIfFound = "/state"  # only an ARCHIVED or DELETED item has it
+VariablesAt = "/fields/*"
+NameAt = "/label"
+ValueAt = "/value"
+NextPage = "none"

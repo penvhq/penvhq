@@ -1,0 +1,9 @@
+Source = "https://learn.microsoft.com/en-us/azure/key-vault/general/rest-error-codes"
+
+[[Exchange]]
+Request = "GET /secrets/api-production?api-version=2025-07-01"
+Status = 401
+Response = '{"error": {"code": "Unauthorized", "message": "fake"}}'
+
+[Expect]
+Outcome = "auth"

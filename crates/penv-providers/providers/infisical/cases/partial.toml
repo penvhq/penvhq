@@ -1,0 +1,16 @@
+Source = "https://infisical.com/docs/api-reference/endpoints/secrets/list"
+
+[[Exchange]]
+Request = "GET /api/v4/secrets?projectId=api&environment=production"
+Status = 200
+Response = '''
+{"secrets": [],
+"imports": [
+  {"secretPath": "/shared", "environment": "production", "secrets": [
+    {"id": "1", "_id": "1", "workspace": "api", "environment": "production", "version": 1, "type": "shared",
+     "secretKey": "API_KEY", "secretValue": "{{ decoy.API_KEY }}", "secretComment": "", "secretValueHidden": false}
+  ]}
+]}'''
+
+[Expect]
+Outcome = "invalid_response"

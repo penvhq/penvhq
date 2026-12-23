@@ -1,0 +1,15 @@
+Title = "Kubernetes Secrets"
+Url = "{{ host }}"
+Headers = { Accept = "application/json", Authorization = "Bearer {{ token }}" }
+
+[Credential]
+token = "KUBE_TOKEN"
+
+[Setting]
+host = "KUBE_HOST"  # the API server: https://10.0.0.1:6443; its CA goes in SSL_CERT_FILE
+
+[[Read]]  # environment = namespace, project = the Secret's name
+Request = "GET /api/v1/namespaces/{{ environment }}/secrets/{{ project }}"
+VariablesAt = "/data/*"
+DecodeValue = "base64"
+NextPage = "none"

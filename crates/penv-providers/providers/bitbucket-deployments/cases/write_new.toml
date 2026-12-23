@@ -1,0 +1,12 @@
+Source = "https://developer.atlassian.com/cloud/bitbucket/rest/api-group-pipelines/"
+Set = ["DATABASE_URL"]
+
+[[Exchange]]
+Request = "POST /2.0/repositories/acme/api/deployments_config/environments/environment_uuid/variables"
+Headers = { authorization = "Bearer {{ fake.token }}" }
+Body = '{"key": "DATABASE_URL", "value": "{{ fake.DATABASE_URL }}", "secured": true}'
+Status = 201
+Response = '{"type": "pipeline_variable", "key": "DATABASE_URL", "secured": true}'
+
+[Expect]
+Accepted = ["DATABASE_URL"]

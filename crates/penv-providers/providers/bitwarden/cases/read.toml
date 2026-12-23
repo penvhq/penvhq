@@ -1,0 +1,19 @@
+Source = "https://bitwarden.com/help/secrets-manager-cli/"
+
+[Address]
+Environment = "e325ea69-a3ab-4dff-836f-b02e013fe530"
+
+[[Exchange]]
+Run = ["bws", "secret", "list", "e325ea69-a3ab-4dff-836f-b02e013fe530", "--output", "json"]
+Env = { BWS_ACCESS_TOKEN = "{{ fake.token }}", BWS_SERVER_URL = "{{ fake.server }}" }
+Exit = 0
+Response = '''
+[
+  {"object": "secret", "id": "s-1", "organizationId": "o-1", "projectId": "p-1", "key": "api/DATABASE_URL", "value": "{{ fake.DATABASE_URL }}", "note": "{{ decoy.NOTE }}"},
+  {"object": "secret", "id": "s-2", "organizationId": "o-1", "projectId": "p-1", "key": "api/SMTP password", "value": "{{ decoy.SMTP }}", "note": ""},
+  {"object": "secret", "id": "s-3", "organizationId": "o-1", "projectId": "p-1", "key": "web/DATABASE_URL", "value": "{{ decoy.OTHER_PROJECT }}", "note": ""}
+]'''
+
+[Expect]
+Values = ["DATABASE_URL"]
+Skipped = ["SMTP password"]

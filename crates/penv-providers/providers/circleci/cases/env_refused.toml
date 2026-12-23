@@ -1,0 +1,21 @@
+Source = "assumed"
+
+[Address]
+Org = "org-1"
+
+[[Exchange]]
+Request = "GET /api/v2/context?owner-id=org-1"
+Status = 200
+Response = '''
+{"items": [
+  {"id": "context-2", "name": "api-staging", "created_at": "2015-09-21T17:29:21.042Z"},
+  {"id": "context-1", "name": "api-production", "created_at": "2015-09-21T17:29:21.042Z"}
+], "next_page_token": null}'''
+
+[[Exchange]]
+Request = "GET /api/v2/context/context-1/environment-variable"
+Status = 403
+Response = '{"message": "Permission denied."}'
+
+[Expect]
+Outcome = "denied"

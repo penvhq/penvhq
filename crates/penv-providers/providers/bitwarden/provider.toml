@@ -1,0 +1,14 @@
+Title = "Bitwarden Secrets Manager"
+
+[Credential]
+token = "BWS_ACCESS_TOKEN"
+
+[Setting]
+server = { Env = "BWS_SERVER_URL", Optional = true }  # for EU and self-hosted accounts; it picks the host
+
+[[Read]]  # environment = a Bitwarden project's id, mapped in .penv/config.toml
+Run = ["bws", "secret", "list", "{{ environment }}", "--output", "json"]
+VariablesAt = "/*"
+NameAt = "/key"
+ValueAt = "/value"
+NameMatch = "{{ project }}/{{ name }}"  # api/DATABASE_URL

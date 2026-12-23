@@ -1,0 +1,14 @@
+# A SUPABASE_ name is reserved, and refuses the whole request.
+Source = "https://supabase.com/docs/guides/functions/secrets"
+Set = ["STRIPE_KEY", "SUPABASE_URL"]
+
+[[Exchange]]
+Request = "POST /v1/projects/ref/secrets"
+Headers = { authorization = "Bearer {{ fake.token }}" }
+Body = '[{"name": "STRIPE_KEY", "value": "{{ fake.STRIPE_KEY }}"}, {"name": "SUPABASE_URL", "value": "{{ fake.SUPABASE_URL }}"}]'
+Status = 400
+Response = '{"message": "Secret name must not start with the SUPABASE_ prefix."}'
+
+[Expect]
+Refused = ["STRIPE_KEY", "SUPABASE_URL"]
+Outcome = "invalid_response"

@@ -1,0 +1,26 @@
+Source = "https://github.com/pulumi/esc/blob/main/value.go"
+
+[Address]
+Org = "acme"
+
+[[Exchange]]
+Request = "POST /api/esc/environments/acme/api/production/open"
+Headers = { accept = "application/vnd.pulumi+8", content-type = "application/json", authorization = "token {{ fake.token }}" }
+Status = 200
+Response = '{"id": "item-1"}'
+
+[[Exchange]]
+Request = "GET /api/esc/environments/acme/api/production/open/item-1"
+Headers = { accept = "application/vnd.pulumi+8", content-type = "application/json", authorization = "token {{ fake.token }}" }
+Status = 200
+Response = '''
+{"properties": {
+  "aws": {"value": {"secretAccessKey": {"value": "{{ decoy.AWS }}", "secret": true}}},
+  "environmentVariables": {"value": {
+    "DATABASE_URL": {"value": "{{ fake.DATABASE_URL }}", "secret": true, "trace": {"def": {"environment": "production"}}},
+    "LOG_LEVEL": {"value": "{{ fake.LOG_LEVEL }}", "trace": {"def": {"environment": "production"}}}
+  }}
+}}'''
+
+[Expect]
+Values = ["DATABASE_URL", "LOG_LEVEL"]

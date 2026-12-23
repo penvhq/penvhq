@@ -1,0 +1,12 @@
+Source = "assumed"
+
+[Address]
+Org = "acme"
+
+[[Exchange]]
+Request = "GET /secret-manager/v1beta1/regions/{{ fake.region }}/secrets-by-path/versions/latest_enabled/access?project_id=acme&secret_path=/api&secret_name=production"
+Status = 401
+Response = '{"type": "denied_authentication", "message": "fake"}'
+
+[Expect]
+Outcome = "auth"

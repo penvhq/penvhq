@@ -1,0 +1,13 @@
+# The page does not show it: variable_endpoint.go answers 404 in plain text.
+Source = "https://github.com/hashicorp/nomad/blob/main/command/agent/variable_endpoint.go"
+
+[Address]
+Org = "prod"
+
+[[Exchange]]
+Request = "GET /v1/var/api/production?namespace=prod"
+Status = 404
+Response = 'variable not found'
+
+[Expect]
+Outcome = "not_found"

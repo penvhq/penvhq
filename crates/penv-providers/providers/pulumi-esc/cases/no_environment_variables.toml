@@ -1,0 +1,19 @@
+# Only environmentVariables is read. An environment without it fails, and does not read as empty.
+Source = "assumed"
+
+[Address]
+Org = "acme"
+
+[[Exchange]]
+Request = "POST /api/esc/environments/acme/api/production/open"
+Headers = { accept = "application/vnd.pulumi+8", content-type = "application/json", authorization = "token {{ fake.token }}" }
+Status = 200
+Response = '{"id": "item-1"}'
+
+[[Exchange]]
+Request = "GET /api/esc/environments/acme/api/production/open/item-1"
+Status = 200
+Response = '{"properties": {"pulumiConfig": {"value": {}}}}'
+
+[Expect]
+Outcome = "invalid_response"

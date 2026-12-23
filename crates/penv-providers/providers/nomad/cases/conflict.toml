@@ -1,0 +1,27 @@
+Source = "https://developer.hashicorp.com/nomad/api-docs/variables/variables"
+Existing = ["DATABASE_URL"]
+Set = ["DATABASE_URL"]
+
+[Address]
+Org = "prod"
+
+[[Exchange]]
+Request = "GET /v1/var/api/production?namespace=prod"
+Status = 200
+Response = '{"Namespace": "prod", "Path": "api/production", "ModifyIndex": 1457, "Items": {"DATABASE_URL": "{{ decoy.DATABASE_URL }}"}}'
+
+# 409 shows the variable as it is now
+[[Exchange]]
+Request = "PUT /v1/var/api/production?namespace=prod&cas=1457"
+Body = '{"Items": {"DATABASE_URL": "{{ fake.DATABASE_URL }}"}}'
+Status = 409
+Response = '{"Path": "api/production", "ModifyIndex": 1460, "Items": {"DATABASE_URL": "{{ decoy.SOMEONE_ELSE }}"}}'
+
+[[Exchange]]
+Request = "GET /v1/var/api/production?namespace=prod"
+Status = 200
+Response = '{"Namespace": "prod", "Path": "api/production", "ModifyIndex": 1460, "Items": {"DATABASE_URL": "{{ decoy.SOMEONE_ELSE }}"}}'
+
+[Expect]
+Refused = ["DATABASE_URL"]
+Outcome = "conflict"

@@ -1,0 +1,9 @@
+Source = "https://docs.aws.amazon.com/systems-manager/latest/APIReference/CommonErrors.html"
+
+[[Exchange]]
+Request = "POST /"
+Status = 403
+Response = '{"__type": "ExpiredTokenException"}'
+
+[Expect]
+Outcome = "auth"

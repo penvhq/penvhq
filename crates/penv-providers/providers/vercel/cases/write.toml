@@ -1,0 +1,21 @@
+# The ids come from the Reads: here each is its name in the file, and the key's after it.
+Source = "https://vercel.com/docs/rest-api/projects/edit-an-environment-variable"
+Existing = ["DATABASE_URL"]
+Set = ["DATABASE_URL", "STRIPE_KEY"]
+
+[[Exchange]]
+Request = "PATCH /v9/projects/api/env/entry_id-DATABASE_URL?slug=acme"
+Headers = { authorization = "Bearer {{ fake.token }}" }
+Body = '{"value": "{{ fake.DATABASE_URL }}"}'
+Status = 200
+Response = '{"id": "entry_id-DATABASE_URL"}'
+
+[[Exchange]]
+Request = "POST /v10/projects/api/env?slug=acme"
+Headers = { authorization = "Bearer {{ fake.token }}" }
+Body = '{"key": "STRIPE_KEY", "value": "{{ fake.STRIPE_KEY }}", "type": "encrypted", "target": ["production"]}'
+Status = 201
+Response = '{"created": {"id": "x"}, "failed": []}'
+
+[Expect]
+Accepted = ["DATABASE_URL", "STRIPE_KEY"]

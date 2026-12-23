@@ -1,0 +1,31 @@
+# https://circleci.com/api/v2/openapi.json
+# CircleCI has no environments: one context each, named project-environment.
+# org = the organization ID, from Organization Settings > Overview. It is one for every kind of
+# organization, where the slug is gh/acme, bb/acme or circleci/<id>.
+# Not seen: project variables, which also reach jobs.
+Title = "CircleCI contexts"
+Url = "https://circleci.com"
+Headers = { Circle-Token = "{{ token }}" }
+
+[Credential]
+token = "CIRCLECI_TOKEN"
+
+[[Read]]  # the context's id, by its name
+Request = "GET /api/v2/context?owner-id={{ org }}&page-token={{ next_page }}"
+KeepIf = { "/name" = "{{ project }}-{{ environment }}" }
+Capture = { context_id = "/items/*/id" }
+NextPage = "/next_page_token"
+
+[[Read]]  # CircleCI never gives a value back
+Request = "GET /api/v2/context/{{ context_id }}/environment-variable?page-token={{ next_page }}"
+VariablesAt = "/items/*"
+NameAt = "/variable"
+ValueAt = "withheld"
+NextPage = "/next_page_token"
+
+[[Write]]  # creates or replaces
+Request = "PUT /api/v2/context/{{ context_id }}/environment-variable/{{ name }}"
+Body = { value = "{{ value }}" }
+
+[[Unset]]
+Request = "DELETE /api/v2/context/{{ context_id }}/environment-variable/{{ name }}"

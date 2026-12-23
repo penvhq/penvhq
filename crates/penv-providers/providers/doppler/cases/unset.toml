@@ -1,0 +1,11 @@
+Source = "https://docs.doppler.com/reference/secrets-delete"
+Existing = ["OLD_TOKEN"]
+Unset = ["OLD_TOKEN"]
+
+[[Exchange]]
+Request = "DELETE /v3/configs/config/secret?project=api&config=production&name=OLD_TOKEN"
+Status = 204
+Response = ""
+
+[Expect]
+Accepted = ["OLD_TOKEN"]

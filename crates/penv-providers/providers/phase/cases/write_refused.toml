@@ -1,0 +1,13 @@
+Source = "https://docs.phase.dev/public-api/errors"
+Existing = ["DATABASE_URL"]
+Set = ["DATABASE_URL"]
+
+[[Exchange]]
+Request = "PUT /v1/secrets/?app_id=api&env=production"
+Body = '{"secrets": [{"id": "secret_id-DATABASE_URL", "value": "{{ fake.DATABASE_URL }}"}]}'
+Status = 403
+Response = '{"error": "{{ fake.DATABASE_URL }}"}'
+
+[Expect]
+Refused = ["DATABASE_URL"]
+Outcome = "denied"

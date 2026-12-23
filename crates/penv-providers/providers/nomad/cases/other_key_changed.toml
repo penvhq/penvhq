@@ -1,0 +1,32 @@
+Source = "https://developer.hashicorp.com/nomad/api-docs/variables/variables"
+Existing = ["DATABASE_URL"]
+Set = ["DATABASE_URL"]
+
+[Address]
+Org = "prod"
+
+[[Exchange]]
+Request = "GET /v1/var/api/production?namespace=prod"
+Status = 200
+Response = '{"Namespace": "prod", "Path": "api/production", "ModifyIndex": 1457, "Items": {"DATABASE_URL": "{{ decoy.DATABASE_URL }}"}}'
+
+[[Exchange]]
+Request = "PUT /v1/var/api/production?namespace=prod&cas=1457"
+Body = '{"Items": {"DATABASE_URL": "{{ fake.DATABASE_URL }}"}}'
+Status = 409
+Response = '{"Path": "api/production", "ModifyIndex": 1460}'
+
+# only another key moved, so penv writes on top of it, once
+[[Exchange]]
+Request = "GET /v1/var/api/production?namespace=prod"
+Status = 200
+Response = '{"Namespace": "prod", "Path": "api/production", "ModifyIndex": 1460, "Items": {"DATABASE_URL": "{{ decoy.DATABASE_URL }}", "OTHER_TEAM": "{{ fake.OTHER_TEAM }}"}}'
+
+[[Exchange]]
+Request = "PUT /v1/var/api/production?namespace=prod&cas=1460"
+Body = '{"Items": {"DATABASE_URL": "{{ fake.DATABASE_URL }}", "OTHER_TEAM": "{{ fake.OTHER_TEAM }}"}}'
+Status = 200
+Response = '{"Path": "api/production", "ModifyIndex": 1461, "Items": {"DATABASE_URL": "{{ fake.DATABASE_URL }}", "OTHER_TEAM": "{{ fake.OTHER_TEAM }}"}}'
+
+[Expect]
+Accepted = ["DATABASE_URL"]
