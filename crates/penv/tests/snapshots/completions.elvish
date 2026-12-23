@@ -6,7 +6,7 @@ set edit:completion:arg-completer[penv] = {|@words|
     fn cand {|text desc|
         edit:complex-candidate $text &display=$text' '$desc
     }
-    var valued = [&'--format'=['json' 'text'] &'--provider'=[] &'--guards'=[] &'--output'=[] &'--env'=[] &'--org'=[] &'--value'=[] &'--out'=[] &'--approval'=[]]
+    var valued = [&'--format'=['json' 'text'] &'--provider'=[] &'--guards'=[] &'--output'=[] &'--env'=[] &'--org'=[] &'--to'=[] &'--value'=[] &'--out'=[] &'--approval'=[] &'--program'=[]]
     var previous = ''
     if (> (count $words) 1) { set previous = $words[-2] }
     var command = 'penv'
@@ -45,6 +45,7 @@ set edit:completion:arg-completer[penv] = {|@words|
             cand 'env' 'A project''s environments: ls, new, rename, copy, rm'
             cand 'machine' 'Identities for servers and CI'
             cand 'app' 'Apps you have connected to your environments'
+            cand 'provider' 'The secrets providers penv reads from: ls, show, new, test, add, rm'
             cand 'upgrade' 'Replace penv with the latest release'
             cand 'completions' 'Print the shell completion script'
             cand 'hook' 'Run as a harness hook; a payload it cannot read is refused'
@@ -80,6 +81,8 @@ set edit:completion:arg-completer[penv] = {|@words|
             cand '--env' 'The environment to write to'
             cand '--org' 'The organisation that owns a project penv is about to create'
             cand '--prune' 'Delete cloud keys the schema no longer lists'
+            cand '--to' 'The vendor''s own address to push to, where nobody can answer: <provider>:<address>/<environment>. That push deletes nothing'
+            cand '--dry-run' 'Show what would change at the vendor, and send nothing'
             cand '--json' 'Emit JSON on stdout, whatever stdout is attached to'
             cand '--format' 'Pick the output format: json or text'
             cand '--agent' 'Treat this session as an agent: JSON out, values masked'
@@ -107,6 +110,8 @@ set edit:completion:arg-completer[penv] = {|@words|
         if (eq $command 'penv;set') {
             cand '--env' 'The environment to write to'
             cand '--value' 'Refused: a value passed here lands in the shell history'
+            cand '--to' 'The vendor''s own address to write to, where nobody can answer: <provider>:<address>/<environment>'
+            cand '--dry-run' 'Show what would change at the vendor, and send nothing'
             cand '--json' 'Emit JSON on stdout, whatever stdout is attached to'
             cand '--format' 'Pick the output format: json or text'
             cand '--agent' 'Treat this session as an agent: JSON out, values masked'
@@ -114,6 +119,8 @@ set edit:completion:arg-completer[penv] = {|@words|
         }
         if (eq $command 'penv;unset') {
             cand '--env' 'The environment to write to'
+            cand '--to' 'The vendor''s own address to write to, where nobody can answer: <provider>:<address>/<environment>'
+            cand '--dry-run' 'Show what would change at the vendor, and send nothing'
             cand '--json' 'Emit JSON on stdout, whatever stdout is attached to'
             cand '--format' 'Pick the output format: json or text'
             cand '--agent' 'Treat this session as an agent: JSON out, values masked'
@@ -302,6 +309,55 @@ set edit:completion:arg-completer[penv] = {|@words|
             cand '--provider' 'Read values from this provider instead of the one @penv= names'
         }
         if (eq $command 'penv;app;revoke') {
+            cand '--json' 'Emit JSON on stdout, whatever stdout is attached to'
+            cand '--format' 'Pick the output format: json or text'
+            cand '--agent' 'Treat this session as an agent: JSON out, values masked'
+            cand '--provider' 'Read values from this provider instead of the one @penv= names'
+        }
+        if (eq $command 'penv;provider') {
+            cand 'ls' 'List the providers penv ships and the ones you added'
+            cand 'show' 'Show a provider''s @penv= line and the variables it needs, never a value'
+            cand 'new' 'Write the folder of a new provider for you to fill in'
+            cand 'test' 'Replay a provider''s recorded cases; nothing is sent'
+            cand 'add' 'Allow the program a provider is read with, or add your own provider''s folder'
+            cand 'rm' 'Take back what add allowed or added'
+            cand '--json' 'Emit JSON on stdout, whatever stdout is attached to'
+            cand '--format' 'Pick the output format: json or text'
+            cand '--agent' 'Treat this session as an agent: JSON out, values masked'
+            cand '--provider' 'Read values from this provider instead of the one @penv= names'
+        }
+        if (eq $command 'penv;provider;ls') {
+            cand '--json' 'Emit JSON on stdout, whatever stdout is attached to'
+            cand '--format' 'Pick the output format: json or text'
+            cand '--agent' 'Treat this session as an agent: JSON out, values masked'
+            cand '--provider' 'Read values from this provider instead of the one @penv= names'
+        }
+        if (eq $command 'penv;provider;show') {
+            cand '--json' 'Emit JSON on stdout, whatever stdout is attached to'
+            cand '--format' 'Pick the output format: json or text'
+            cand '--agent' 'Treat this session as an agent: JSON out, values masked'
+            cand '--provider' 'Read values from this provider instead of the one @penv= names'
+        }
+        if (eq $command 'penv;provider;new') {
+            cand '--json' 'Emit JSON on stdout, whatever stdout is attached to'
+            cand '--format' 'Pick the output format: json or text'
+            cand '--agent' 'Treat this session as an agent: JSON out, values masked'
+            cand '--provider' 'Read values from this provider instead of the one @penv= names'
+        }
+        if (eq $command 'penv;provider;test') {
+            cand '--json' 'Emit JSON on stdout, whatever stdout is attached to'
+            cand '--format' 'Pick the output format: json or text'
+            cand '--agent' 'Treat this session as an agent: JSON out, values masked'
+            cand '--provider' 'Read values from this provider instead of the one @penv= names'
+        }
+        if (eq $command 'penv;provider;add') {
+            cand '--program' 'Accept only the program with this sha256'
+            cand '--json' 'Emit JSON on stdout, whatever stdout is attached to'
+            cand '--format' 'Pick the output format: json or text'
+            cand '--agent' 'Treat this session as an agent: JSON out, values masked'
+            cand '--provider' 'Read values from this provider instead of the one @penv= names'
+        }
+        if (eq $command 'penv;provider;rm') {
             cand '--json' 'Emit JSON on stdout, whatever stdout is attached to'
             cand '--format' 'Pick the output format: json or text'
             cand '--agent' 'Treat this session as an agent: JSON out, values masked'

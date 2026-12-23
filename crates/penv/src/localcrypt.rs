@@ -150,17 +150,7 @@ fn file_key(create: bool) -> Result<Option<[u8; 32]>, CliError> {
 }
 
 pub fn key_file() -> Option<PathBuf> {
-    let var = |name: &str| {
-        std::env::var_os(name)
-            .filter(|v| !v.is_empty())
-            .map(PathBuf::from)
-    };
-    let base = if cfg!(windows) {
-        var("APPDATA")
-    } else {
-        var("XDG_CONFIG_HOME").or_else(|| var("HOME").map(|h| h.join(".config")))
-    }?;
-    Some(base.join("penv").join("local.key"))
+    Some(crate::files::config_dir()?.join("local.key"))
 }
 
 fn fresh() -> Result<[u8; 32], CliError> {

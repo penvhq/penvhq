@@ -26,6 +26,7 @@ _penv() {
         'env:A project'\''s environments: ls, new, rename, copy, rm'
         'machine:Identities for servers and CI'
         'app:Apps you have connected to your environments'
+        'provider:The secrets providers penv reads from: ls, show, new, test, add, rm'
         'upgrade:Replace penv with the latest release'
         'completions:Print the shell completion script'
         'hook:Run as a harness hook; a payload it cannot read is refused'
@@ -48,12 +49,12 @@ _penv() {
             case $words[1] in
                 init) _arguments '--force[Overwrite an existing .env.schema]' '--guards[Guard exactly these harnesses instead of the installed ones]:value:' '--no-guards[Write no harness rules at all]' '--output[Write the generated typed file here, relative to the repository root]:value:' '--json[Emit JSON on stdout, whatever stdout is attached to]' '--format[Pick the output format: json or text]:value:(json text)' '--agent[Treat this session as an agent: JSON out, values masked]' '--provider[Read values from this provider instead of the one @penv= names]:value:' ;;
                 run) _arguments '--env[The environment to read]:value:' '--no-mask[Show secrets in the command'\''s output instead of hiding them]' '--no-preload[Do not load penv'\''s masking into the command'\''s runtime (Node, Bun, Deno, Python)]' '--sealed[Give keys with @hosts to the command as placeholders; penv puts the values into requests to those hosts. Always on for an AI agent]' '--json[Emit JSON on stdout, whatever stdout is attached to]' '--format[Pick the output format: json or text]:value:(json text)' '--agent[Treat this session as an agent: JSON out, values masked]' '--provider[Read values from this provider instead of the one @penv= names]:value:' '*:command:_command_names -e' ;;
-                push) _arguments '--env[The environment to write to]:value:' '--org[The organisation that owns a project penv is about to create]:value:' '--prune[Delete cloud keys the schema no longer lists]' '--json[Emit JSON on stdout, whatever stdout is attached to]' '--format[Pick the output format: json or text]:value:(json text)' '--agent[Treat this session as an agent: JSON out, values masked]' '--provider[Read values from this provider instead of the one @penv= names]:value:' ;;
+                push) _arguments '--env[The environment to write to]:value:' '--org[The organisation that owns a project penv is about to create]:value:' '--prune[Delete cloud keys the schema no longer lists]' '--to[The vendor'\''s own address to push to, where nobody can answer: <provider>:<address>/<environment>. That push deletes nothing]:value:' '--dry-run[Show what would change at the vendor, and send nothing]' '--json[Emit JSON on stdout, whatever stdout is attached to]' '--format[Pick the output format: json or text]:value:(json text)' '--agent[Treat this session as an agent: JSON out, values masked]' '--provider[Read values from this provider instead of the one @penv= names]:value:' ;;
                 pull) _arguments '--env[The environment to read]:value:' '--json[Emit JSON on stdout, whatever stdout is attached to]' '--format[Pick the output format: json or text]:value:(json text)' '--agent[Treat this session as an agent: JSON out, values masked]' '--provider[Read values from this provider instead of the one @penv= names]:value:' ;;
                 login) _arguments '--json[Emit JSON on stdout, whatever stdout is attached to]' '--format[Pick the output format: json or text]:value:(json text)' '--agent[Treat this session as an agent: JSON out, values masked]' '--provider[Read values from this provider instead of the one @penv= names]:value:' ;;
                 logout) _arguments '--json[Emit JSON on stdout, whatever stdout is attached to]' '--format[Pick the output format: json or text]:value:(json text)' '--agent[Treat this session as an agent: JSON out, values masked]' '--provider[Read values from this provider instead of the one @penv= names]:value:' ;;
-                set) _arguments '--env[The environment to write to]:value:' '--value[Refused: a value passed here lands in the shell history]:value:' '--json[Emit JSON on stdout, whatever stdout is attached to]' '--format[Pick the output format: json or text]:value:(json text)' '--agent[Treat this session as an agent: JSON out, values masked]' '--provider[Read values from this provider instead of the one @penv= names]:value:' ;;
-                unset) _arguments '--env[The environment to write to]:value:' '--json[Emit JSON on stdout, whatever stdout is attached to]' '--format[Pick the output format: json or text]:value:(json text)' '--agent[Treat this session as an agent: JSON out, values masked]' '--provider[Read values from this provider instead of the one @penv= names]:value:' ;;
+                set) _arguments '--env[The environment to write to]:value:' '--value[Refused: a value passed here lands in the shell history]:value:' '--to[The vendor'\''s own address to write to, where nobody can answer: <provider>:<address>/<environment>]:value:' '--dry-run[Show what would change at the vendor, and send nothing]' '--json[Emit JSON on stdout, whatever stdout is attached to]' '--format[Pick the output format: json or text]:value:(json text)' '--agent[Treat this session as an agent: JSON out, values masked]' '--provider[Read values from this provider instead of the one @penv= names]:value:' ;;
+                unset) _arguments '--env[The environment to write to]:value:' '--to[The vendor'\''s own address to write to, where nobody can answer: <provider>:<address>/<environment>]:value:' '--dry-run[Show what would change at the vendor, and send nothing]' '--json[Emit JSON on stdout, whatever stdout is attached to]' '--format[Pick the output format: json or text]:value:(json text)' '--agent[Treat this session as an agent: JSON out, values masked]' '--provider[Read values from this provider instead of the one @penv= names]:value:' ;;
                 ls) _arguments '--env[The environment to read]:value:' '--json[Emit JSON on stdout, whatever stdout is attached to]' '--format[Pick the output format: json or text]:value:(json text)' '--agent[Treat this session as an agent: JSON out, values masked]' '--provider[Read values from this provider instead of the one @penv= names]:value:' ;;
                 bundle) _arguments '--env[The environment to bundle]:value:' '--json[Emit JSON on stdout, whatever stdout is attached to]' '--format[Pick the output format: json or text]:value:(json text)' '--agent[Treat this session as an agent: JSON out, values masked]' '--provider[Read values from this provider instead of the one @penv= names]:value:' ;;
                 encrypt) _arguments '--json[Emit JSON on stdout, whatever stdout is attached to]' '--format[Pick the output format: json or text]:value:(json text)' '--agent[Treat this session as an agent: JSON out, values masked]' '--provider[Read values from this provider instead of the one @penv= names]:value:' ;;
@@ -68,6 +69,7 @@ _penv() {
                 env) _penv_env ;;
                 machine) _penv_machine ;;
                 app) _penv_app ;;
+                provider) _penv_provider ;;
                 upgrade) _arguments '--check[Only report what that release is]' '--json[Emit JSON on stdout, whatever stdout is attached to]' '--format[Pick the output format: json or text]:value:(json text)' '--agent[Treat this session as an agent: JSON out, values masked]' '--provider[Read values from this provider instead of the one @penv= names]:value:' ;;
                 completions) _arguments '--json[Emit JSON on stdout, whatever stdout is attached to]' '--format[Pick the output format: json or text]:value:(json text)' '--agent[Treat this session as an agent: JSON out, values masked]' '--provider[Read values from this provider instead of the one @penv= names]:value:' '1: :(bash zsh fish powershell elvish)' ;;
                 hook) _arguments '--json[Emit JSON on stdout, whatever stdout is attached to]' '--format[Pick the output format: json or text]:value:(json text)' '--agent[Treat this session as an agent: JSON out, values masked]' '--provider[Read values from this provider instead of the one @penv= names]:value:' ;;
@@ -186,6 +188,40 @@ _penv_app() {
             case $words[1] in
                 ls) _arguments '--json[Emit JSON on stdout, whatever stdout is attached to]' '--format[Pick the output format: json or text]:value:(json text)' '--agent[Treat this session as an agent: JSON out, values masked]' '--provider[Read values from this provider instead of the one @penv= names]:value:' ;;
                 revoke) _arguments '--json[Emit JSON on stdout, whatever stdout is attached to]' '--format[Pick the output format: json or text]:value:(json text)' '--agent[Treat this session as an agent: JSON out, values masked]' '--provider[Read values from this provider instead of the one @penv= names]:value:' ;;
+                *) ;;
+            esac ;;
+    esac
+}
+
+_penv_provider() {
+    local -a commands
+    commands=(
+        'ls:List the providers penv ships and the ones you added'
+        'show:Show a provider'\''s @penv= line and the variables it needs, never a value'
+        'new:Write the folder of a new provider for you to fill in'
+        'test:Replay a provider'\''s recorded cases; nothing is sent'
+        'add:Allow the program a provider is read with, or add your own provider'\''s folder'
+        'rm:Take back what add allowed or added'
+    )
+    local curcontext="$curcontext" state line
+    _arguments -C \
+        '--json[Emit JSON on stdout, whatever stdout is attached to]' \
+        '--format[Pick the output format: json or text]:value:(json text)' \
+        '--agent[Treat this session as an agent: JSON out, values masked]' \
+        '--provider[Read values from this provider instead of the one @penv= names]:value:' \
+        '1: :->command' \
+        '*:: :->args' && return 0
+
+    case $state in
+        command) _describe -t commands 'provider command' commands ;;
+        args)
+            case $words[1] in
+                ls) _arguments '--json[Emit JSON on stdout, whatever stdout is attached to]' '--format[Pick the output format: json or text]:value:(json text)' '--agent[Treat this session as an agent: JSON out, values masked]' '--provider[Read values from this provider instead of the one @penv= names]:value:' ;;
+                show) _arguments '--json[Emit JSON on stdout, whatever stdout is attached to]' '--format[Pick the output format: json or text]:value:(json text)' '--agent[Treat this session as an agent: JSON out, values masked]' '--provider[Read values from this provider instead of the one @penv= names]:value:' ;;
+                new) _arguments '--json[Emit JSON on stdout, whatever stdout is attached to]' '--format[Pick the output format: json or text]:value:(json text)' '--agent[Treat this session as an agent: JSON out, values masked]' '--provider[Read values from this provider instead of the one @penv= names]:value:' ;;
+                test) _arguments '--json[Emit JSON on stdout, whatever stdout is attached to]' '--format[Pick the output format: json or text]:value:(json text)' '--agent[Treat this session as an agent: JSON out, values masked]' '--provider[Read values from this provider instead of the one @penv= names]:value:' ;;
+                add) _arguments '--program[Accept only the program with this sha256]:value:' '--json[Emit JSON on stdout, whatever stdout is attached to]' '--format[Pick the output format: json or text]:value:(json text)' '--agent[Treat this session as an agent: JSON out, values masked]' '--provider[Read values from this provider instead of the one @penv= names]:value:' ;;
+                rm) _arguments '--json[Emit JSON on stdout, whatever stdout is attached to]' '--format[Pick the output format: json or text]:value:(json text)' '--agent[Treat this session as an agent: JSON out, values masked]' '--provider[Read values from this provider instead of the one @penv= names]:value:' ;;
                 *) ;;
             esac ;;
     esac

@@ -381,10 +381,16 @@ impl Server {
                         decorator: Some("rotate".into()),
                         severity: Severity::Information,
                         code: "rotate_cloud".into(),
-                        message: format!(
-                            "The clock for {} is the provider's last write; penv check reads it.",
-                            key.name
-                        ),
+                        message: match crate::providers::vendor_title(&schema) {
+                            None => format!(
+                                "The clock for {} is the provider's last write; penv check reads it.",
+                                key.name
+                            ),
+                            Some(title) => format!(
+                                "{title} tells penv no write times, so @rotate on {} is not checked.",
+                                key.name
+                            ),
+                        },
                     });
                 }
                 let written = config.rotated(&key.name).and_then(parse_instant);

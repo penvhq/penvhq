@@ -23,6 +23,7 @@ pub fn run(
     env: &Env,
     agent_flag: bool,
 ) -> Result<Report, CliError> {
+    crate::providers::penv_only(env, "penv project")?;
     let detection = detect_here(env, std::io::stdout().is_terminal());
     let cloud = Cloud::open(env, &detection)?;
     cloud.require(Capability::Manage)?;
@@ -140,6 +141,10 @@ fn relink(cwd: &Path, org: &str, old: &str, slug: &str) -> Result<bool, CliError
     let Ok(schema) = penv_schema::parse(&source) else {
         return Ok(false);
     };
+    // A vendor's header is no penv.cloud project, whatever its names are.
+    if schema.provider.as_deref().is_some_and(|p| p != "penv") {
+        return Ok(false);
+    }
     let linked = schema
         .org
         .as_deref()

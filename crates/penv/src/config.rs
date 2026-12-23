@@ -1,13 +1,14 @@
 //! `.penv/config.toml` beside `.env.schema`: committed, so every clone on every
 //! machine reads the same settings. It holds dates and settings, never a value.
 
+use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
 use penv_schema::Schema;
 use penv_schema::editor::vocabulary;
 use penv_schema::functions::Policy;
 
-use crate::error::CliError;
+use crate::error::{CliError, Exit};
 use crate::files::{read_file, show, write_file_making_parents};
 
 pub const CONFIG_FILE: &str = ".penv/config.toml";
@@ -277,6 +278,34 @@ impl Config {
             .get("url")?
             .as_str()
             .map(str::to_string)
+    }
+
+    /// `[providers.<folder>.environments]` or `.keys`: the vendor's own name for
+    /// each of penv's.
+    pub fn provider_names(
+        &self,
+        folder: &str,
+        table: &str,
+    ) -> Result<BTreeMap<String, String>, CliError> {
+        let section = self.table.get("providers").and_then(|p| p.get(folder));
+        let Some(names) = section.and_then(|s| s.get(table)) else {
+            return Ok(BTreeMap::new());
+        };
+        let refuse = || {
+            CliError::new(
+                "invalid_config",
+                format!("[providers.{folder}.{table}] in {CONFIG_FILE} holds something that is not a name in quotes."),
+                "Write each line as NAME = \"the provider's name\".",
+            )
+            .with_exit(Exit::Validation)
+        };
+        let names = names.as_table().ok_or_else(refuse)?.iter();
+        names
+            .map(|(ours, theirs)| {
+                let theirs = theirs.as_str().ok_or_else(refuse)?;
+                Ok((ours.clone(), theirs.to_string()))
+            })
+            .collect()
     }
 
     /// `[targets.<name>]`: where `penv gen` writes and the options it uses.

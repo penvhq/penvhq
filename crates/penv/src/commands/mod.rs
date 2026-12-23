@@ -14,8 +14,10 @@ mod ls;
 mod lsp;
 mod machine;
 mod project;
+pub mod provider;
 mod pull;
 mod push;
+mod push_vendor;
 mod reveal;
 mod run;
 mod scan;
@@ -75,12 +77,15 @@ pub fn dispatch(cli: &Cli, out: &Output, cwd: &Path, env: &Env) -> Result<Report
             env: environment,
             org,
             prune,
+            to,
+            dry_run,
         }) => push::run(
             out,
             cwd,
             environment.as_deref(),
             org.as_deref(),
             *prune,
+            flags(to, *dry_run),
             env,
             cli.agent,
         ),
@@ -93,11 +98,30 @@ pub fn dispatch(cli: &Cli, out: &Output, cwd: &Path, env: &Env) -> Result<Report
             key,
             env: environment,
             value,
-        }) => set::set(out, cwd, key, environment.as_deref(), value.as_deref(), env),
+            to,
+            dry_run,
+        }) => set::set(
+            out,
+            cwd,
+            key,
+            environment.as_deref(),
+            value.as_deref(),
+            flags(to, *dry_run),
+            env,
+        ),
         Some(Command::Unset {
             key,
             env: environment,
-        }) => set::unset(out, cwd, key, environment.as_deref(), env),
+            to,
+            dry_run,
+        }) => set::unset(
+            out,
+            cwd,
+            key,
+            environment.as_deref(),
+            flags(to, *dry_run),
+            env,
+        ),
         Some(Command::Reveal {
             key,
             env: environment,
@@ -140,6 +164,7 @@ pub fn dispatch(cli: &Cli, out: &Output, cwd: &Path, env: &Env) -> Result<Report
         Some(Command::Env { project, command }) => {
             environment::run(out, cwd, project.as_deref(), command, env, cli.agent)
         }
+        Some(Command::Provider { command }) => provider::run(out, cwd, command, env, cli.agent),
         Some(Command::Gen {
             target,
             out: to,
@@ -186,6 +211,13 @@ pub fn dispatch(cli: &Cli, out: &Output, cwd: &Path, env: &Env) -> Result<Report
         Some(Command::Schema) => schema(cwd),
         Some(Command::Lsp) => lsp::run(),
         Some(Command::Help { command }) => help(command.as_deref()),
+    }
+}
+
+fn flags(to: &Option<String>, dry_run: bool) -> crate::vendor::write::Flags<'_> {
+    crate::vendor::write::Flags {
+        to: to.as_deref(),
+        dry_run,
     }
 }
 

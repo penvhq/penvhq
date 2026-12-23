@@ -9,11 +9,11 @@ _penv() {
         word="${COMP_WORDS[i]}"
         if [ -n "$skip" ]; then skip=""; continue; fi
         case "$word" in
-            --format|--provider|--guards|--output|--env|--org|--value|--out|--approval) skip=1; continue ;;
+            --format|--provider|--guards|--output|--env|--org|--to|--value|--out|--approval|--program) skip=1; continue ;;
             -*) continue ;;
         esac
         case "${cmd:+$cmd }$word" in
-            init|run|push|pull|login|logout|set|unset|ls|bundle|encrypt|decrypt|why|check|gen|scan|guard|reveal|project|"project ls"|"project new"|"project rename"|"project rm"|env|"env ls"|"env new"|"env rename"|"env copy"|"env rm"|machine|"machine enroll"|app|"app ls"|"app revoke"|upgrade|completions|hook|schema|lsp|help) cmd="${cmd:+$cmd }$word" ;;
+            init|run|push|pull|login|logout|set|unset|ls|bundle|encrypt|decrypt|why|check|gen|scan|guard|reveal|project|"project ls"|"project new"|"project rename"|"project rm"|env|"env ls"|"env new"|"env rename"|"env copy"|"env rm"|machine|"machine enroll"|app|"app ls"|"app revoke"|provider|"provider ls"|"provider show"|"provider new"|"provider test"|"provider add"|"provider rm"|upgrade|completions|hook|schema|lsp|help) cmd="${cmd:+$cmd }$word" ;;
             *) break ;;
         esac
     done
@@ -25,23 +25,25 @@ _penv() {
         --output) COMPREPLY=(); return ;;
         --env) COMPREPLY=(); return ;;
         --org) COMPREPLY=(); return ;;
+        --to) COMPREPLY=(); return ;;
         --value) COMPREPLY=(); return ;;
         --out) COMPREPLY=(); return ;;
         --approval) COMPREPLY=(); return ;;
+        --program) COMPREPLY=(); return ;;
     esac
 
     words=""
     system=""
     case "$cmd" in
-        "") words="init run push pull login logout set unset ls bundle encrypt decrypt why check gen scan guard reveal project env machine app upgrade completions hook schema lsp help --json --format --agent --provider" ;;
+        "") words="init run push pull login logout set unset ls bundle encrypt decrypt why check gen scan guard reveal project env machine app provider upgrade completions hook schema lsp help --json --format --agent --provider" ;;
         init) words="--force --guards --no-guards --output --json --format --agent --provider" ;;
         run) words="--env --no-mask --no-preload --sealed --json --format --agent --provider"; system=-c ;;
-        push) words="--env --org --prune --json --format --agent --provider" ;;
+        push) words="--env --org --prune --to --dry-run --json --format --agent --provider" ;;
         pull) words="--env --json --format --agent --provider" ;;
         login) words="--json --format --agent --provider" ;;
         logout) words="--json --format --agent --provider" ;;
-        set) words="--env --value --json --format --agent --provider" ;;
-        unset) words="--env --json --format --agent --provider" ;;
+        set) words="--env --value --to --dry-run --json --format --agent --provider" ;;
+        unset) words="--env --to --dry-run --json --format --agent --provider" ;;
         ls) words="--env --json --format --agent --provider" ;;
         bundle) words="--env --json --format --agent --provider" ;;
         encrypt) words="--json --format --agent --provider" ;;
@@ -68,6 +70,13 @@ _penv() {
         app) words="ls revoke --json --format --agent --provider" ;;
         "app ls") words="--json --format --agent --provider" ;;
         "app revoke") words="--json --format --agent --provider" ;;
+        provider) words="ls show new test add rm --json --format --agent --provider" ;;
+        "provider ls") words="--json --format --agent --provider" ;;
+        "provider show") words="--json --format --agent --provider" ;;
+        "provider new") words="--json --format --agent --provider" ;;
+        "provider test") words="--json --format --agent --provider" ;;
+        "provider add") words="--program --json --format --agent --provider" ;;
+        "provider rm") words="--json --format --agent --provider" ;;
         upgrade) words="--check --json --format --agent --provider" ;;
         completions) words="bash zsh fish powershell elvish --json --format --agent --provider" ;;
         hook) words="--json --format --agent --provider" ;;

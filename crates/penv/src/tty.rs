@@ -15,24 +15,41 @@ const ESCAPE_WAIT: Duration = Duration::from_millis(100);
 const HIDE_CURSOR: &str = "\x1b[?25l";
 const SHOW_CURSOR: &str = "\x1b[?25h";
 
+pub use platform::Saved;
+
 /// A terminal mode held for as long as the guard lives.
-pub struct Mode(Option<platform::Saved>);
+pub struct Mode {
+    saved: Option<Saved>,
+    #[cfg(unix)]
+    _ctrl_c: Option<crate::interrupt::Guard>,
+}
 
 impl Mode {
     /// Keys still arrive a line at a time, and are not shown.
     pub fn echo_off() -> Option<Mode> {
-        platform::Saved::echo_off().map(|saved| Mode(Some(saved)))
+        // Held before the echo goes, so no Ctrl-C leaves the shell without it.
+        #[cfg(unix)]
+        let ctrl_c = Saved::now().map(|mode| crate::interrupt::hold(Some(mode), "\n".into()));
+        Some(Mode {
+            saved: Some(Saved::echo_off()?),
+            #[cfg(unix)]
+            _ctrl_c: ctrl_c,
+        })
     }
 
     /// Every key as it is pressed, unshown, with Ctrl-C a key rather than a signal.
     pub fn raw() -> Option<Mode> {
-        platform::Saved::raw().map(|saved| Mode(Some(saved)))
+        Some(Mode {
+            saved: Some(Saved::raw()?),
+            #[cfg(unix)]
+            _ctrl_c: None,
+        })
     }
 }
 
 impl Drop for Mode {
     fn drop(&mut self) {
-        if let Some(saved) = self.0.take() {
+        if let Some(saved) = self.saved.take() {
             saved.restore();
         }
     }
@@ -194,17 +211,17 @@ mod platform {
     pub struct Saved(Termios);
 
     impl Saved {
-        fn with(change: impl Fn(&mut Termios)) -> Option<Saved> {
+        /// The mode as it is.
+        pub fn now() -> Option<Saved> {
             let mut termios = Termios([0; 24]);
-            if unsafe { tcgetattr(STDIN, &mut termios) } != 0 {
-                return None;
-            }
-            let saved = termios;
+            (unsafe { tcgetattr(STDIN, &mut termios) } == 0).then_some(Saved(termios))
+        }
+
+        fn with(change: impl Fn(&mut Termios)) -> Option<Saved> {
+            let saved = Saved::now()?;
+            let mut termios = saved.0;
             change(&mut termios);
-            if unsafe { tcsetattr(STDIN, TCSANOW, &termios) } != 0 {
-                return None;
-            }
-            Some(Saved(saved))
+            (unsafe { tcsetattr(STDIN, TCSANOW, &termios) } == 0).then_some(saved)
         }
 
         pub fn echo_off() -> Option<Saved> {
@@ -220,6 +237,11 @@ mod platform {
         }
 
         pub fn restore(self) {
+            self.put_back();
+        }
+
+        /// One call, and one a signal handler may make.
+        pub fn put_back(&self) {
             unsafe { tcsetattr(STDIN, TCSANOW, &self.0) };
         }
     }

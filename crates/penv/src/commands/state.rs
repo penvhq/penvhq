@@ -10,6 +10,7 @@ use crate::env::Env;
 use crate::error::CliError;
 use crate::files::{ENV_FILE, SCHEMA_FILE, find_schema, read_file, show, value_files};
 use crate::output::{Output, Report};
+use crate::providers::Choice;
 
 /// Where values come from (local files or the cloud), and the one command that follows.
 pub fn run(out: &Output, cwd: &Path, env: &Env) -> Result<Report, CliError> {
@@ -28,12 +29,15 @@ pub fn run(out: &Output, cwd: &Path, env: &Env) -> Result<Report, CliError> {
         Some(path) => penv_schema::parse(&read_file(path)?).ok(),
         None => None,
     };
-    let cloud = schema.as_ref().filter(|s| s.is_cloud()).map(|s| {
-        (
-            s.org.clone().unwrap_or_default(),
-            s.project.clone().unwrap_or_default(),
-        )
+    let cloud = schema.as_ref().and_then(penv_schema::Schema::address);
+    let project = cloud.as_ref().map(|(org, project)| match org.as_str() {
+        "" => project.clone(),
+        org => format!("{org}/{project}"),
     });
+    let vendor = match (&cloud, crate::providers::choose(env)) {
+        (Some(_), Ok(Choice::Vendor(vendor))) => Some(vendor),
+        _ => None,
+    };
 
     let environment = schema
         .as_ref()
@@ -79,6 +83,28 @@ pub fn run(out: &Output, cwd: &Path, env: &Env) -> Result<Report, CliError> {
             None,
             None,
         ),
+        (Some(_), Some(_)) if vendor.is_some() => {
+            let vendor = vendor.as_ref().expect("matched above");
+            let (title, missing) = (vendor.title(), vendor.missing(env));
+            let project = project.as_deref().unwrap_or_default();
+            let (next, note) = if missing.is_empty() {
+                (
+                    "penv run",
+                    format!(
+                        "{SCHEMA_FILE} names {project} in {title}, and this shell sets every variable it needs."
+                    ),
+                )
+            } else {
+                (
+                    "penv check",
+                    format!(
+                        "{SCHEMA_FILE} names {project} in {title}, which needs {}, not set in this shell.",
+                        missing.join(" and ")
+                    ),
+                )
+            };
+            ("cloud", next, note, Some(missing.is_empty()), None)
+        }
         (Some(_), Some((org, project))) => {
             let (held, age) = cloud_state(env, &detection, org, project);
             let (next, note) = if held {
@@ -108,8 +134,11 @@ pub fn run(out: &Output, cwd: &Path, env: &Env) -> Result<Report, CliError> {
         row("env", environment.clone()),
         row("next", next.to_string()),
     ];
-    if let Some((org, project)) = &cloud {
-        rows.push(row("project", format!("{org}/{project}")));
+    if let Some(vendor) = &vendor {
+        rows.push(row("provider", vendor.title().to_string()));
+    }
+    if let Some(project) = &project {
+        rows.push(row("project", project.clone()));
         rows.push(row(
             "credential",
             if credential == Some(true) {
@@ -119,13 +148,16 @@ pub fn run(out: &Output, cwd: &Path, env: &Env) -> Result<Report, CliError> {
             }
             .to_string(),
         ));
-        rows.push(row(
-            "cache",
-            match cache_age {
-                Some(seconds) => format!("{seconds}s old"),
-                None => "empty".to_string(),
-            },
-        ));
+        // A vendor's values are never kept.
+        if vendor.is_none() {
+            rows.push(row(
+                "cache",
+                match cache_age {
+                    Some(seconds) => format!("{seconds}s old"),
+                    None => "empty".to_string(),
+                },
+            ));
+        }
     }
     if let Some(name) = detection.name() {
         rows.push(row(
@@ -138,27 +170,28 @@ pub fn run(out: &Output, cwd: &Path, env: &Env) -> Result<Report, CliError> {
     text.push('\n');
     text.push_str(&style.dim(&note));
 
-    Ok(Report::new(
-        json!({
-            "version": env!("CARGO_PKG_VERSION"),
-            "location": location,
-            "schema": schema_path.as_deref().map(show),
-            "project": cloud.as_ref().map(|(org, project)| format!("{org}/{project}")),
-            "org": cloud.as_ref().map(|(org, _)| org.clone()),
-            "credential": credential,
-            "cacheAge": cache_age,
-            "environment": environment,
-            "valueFiles": found.iter().map(|p| show(p)).collect::<Vec<_>>(),
-            "layered": layered,
-            "next": next,
-            "note": note,
-            "agent": agent_json(&detection),
-            // run masks on every run, a person's included; only --no-mask at
-            // a terminal turns it off, for that one run.
-            "masking": true,
-        }),
-        text,
-    ))
+    let mut json = json!({
+        "version": env!("CARGO_PKG_VERSION"),
+        "location": location,
+        "schema": schema_path.as_deref().map(show),
+        "project": project,
+        "org": cloud.as_ref().map(|(org, _)| org).filter(|org| !org.is_empty()),
+        "credential": credential,
+        "cacheAge": cache_age,
+        "environment": environment,
+        "valueFiles": found.iter().map(|p| show(p)).collect::<Vec<_>>(),
+        "layered": layered,
+        "next": next,
+        "note": note,
+        "agent": agent_json(&detection),
+        // run masks on every run, a person's included; only --no-mask at
+        // a terminal turns it off, for that one run.
+        "masking": true,
+    });
+    if let Some(vendor) = &vendor {
+        json["provider"] = json!(vendor.word);
+    }
+    Ok(Report::new(json, text))
 }
 
 /// Whether this host can prove itself, and how old its cached development

@@ -1,0 +1,16 @@
+Title = "Acme Vault"
+Url = "{{ addr }}"
+Headers = { X-Vault-Token = "{{ token }}", X-Vault-Namespace = "{{ namespace }}" }
+
+[Credential]
+token = "VAULT_TOKEN"
+
+[Setting]
+addr = "VAULT_ADDR"
+namespace = { Env = "VAULT_NAMESPACE", Optional = true }
+
+[[Read]]  # org = KV v2 mount
+Request = "GET /v1/{{ org }}/data/{{ project }}/{{ environment }}"
+VariablesAt = "/data/data/*"
+NextPage = "none"
+

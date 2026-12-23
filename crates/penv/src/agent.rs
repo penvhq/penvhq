@@ -73,9 +73,45 @@ pub fn person_only(
     .with_exit(Exit::Auth))
 }
 
+/// A coding agent, detected or declared.
+pub fn is_agent(env: &Env) -> bool {
+    use std::io::IsTerminal;
+
+    flagged() || detect_here(env, std::io::stdout().is_terminal()).is_agent()
+}
+
+/// A CI job. No person watches it, even where it is given a terminal. The last
+/// four set no `CI`. A coding agent may run in one: ask `is_agent` as well.
+pub fn in_ci(env: &Env) -> bool {
+    let no = ["", "0", "false"];
+    let mut vars = [
+        "CI",
+        "TF_BUILD",
+        "JENKINS_URL",
+        "TEAMCITY_VERSION",
+        "CODEBUILD_BUILD_ID",
+    ]
+    .iter();
+    vars.any(|var| {
+        let value = env.get(var).map(str::to_ascii_lowercase);
+        value.is_some_and(|value| !no.contains(&value.as_str()))
+    })
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_ci_job_is_known_by_its_variables() {
+        let env = |name, value| Env::from_pairs(&[(name, value)]);
+        assert!(in_ci(&env("CI", "true")));
+        assert!(in_ci(&env("TF_BUILD", "True")));
+        assert!(in_ci(&env("JENKINS_URL", "https://ci.example")));
+        assert!(!in_ci(&env("CI", "false")));
+        assert!(!in_ci(&env("CI", "")));
+        assert!(!in_ci(&env("HOME", "/root")));
+    }
 
     #[test]
     fn the_agent_flag_refuses_without_detection() {

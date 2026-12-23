@@ -194,6 +194,21 @@ pub fn home() -> Option<String> {
     None
 }
 
+/// penv's own folder in this user's configuration.
+pub fn config_dir() -> Option<PathBuf> {
+    let var = |name: &str| {
+        std::env::var_os(name)
+            .filter(|v| !v.is_empty())
+            .map(PathBuf::from)
+    };
+    let base = if cfg!(windows) {
+        var("APPDATA")
+    } else {
+        var("XDG_CONFIG_HOME").or_else(|| var("HOME").map(|h| h.join(".config")))
+    }?;
+    Some(base.join("penv"))
+}
+
 /// Every file a name could run, in `dirs` first and then along PATH. Where
 /// PATHEXT says what runs, only those suffixes do: `tsc` beside `tsc.cmd` is a
 /// shell script Windows cannot start.

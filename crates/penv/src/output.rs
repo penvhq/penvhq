@@ -157,20 +157,24 @@ impl Output {
     }
 
     pub fn fail(&self, error: &CliError, to: &mut impl Write) -> std::io::Result<()> {
-        if self.render.json {
-            writeln!(to, "{}", error.to_json())
-        } else if crate::ui::fail(error) {
-            Ok(())
-        } else {
-            let style = self.style();
-            writeln!(
-                to,
-                "{} {} {}",
-                style.red("error:"),
-                error.message,
-                style.dim(&error.fix)
-            )
+        if !self.render.json && crate::ui::fail(error) {
+            return Ok(());
         }
+        writeln!(to, "{}", self.refusal(error))
+    }
+
+    /// A refusal as text, for where nothing can be drawn.
+    pub fn refusal(&self, error: &CliError) -> String {
+        if self.render.json {
+            return error.to_json().to_string();
+        }
+        let style = self.style();
+        format!(
+            "{} {} {}",
+            style.red("error:"),
+            error.message,
+            style.dim(&error.fix)
+        )
     }
 }
 

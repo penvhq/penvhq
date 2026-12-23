@@ -18,6 +18,8 @@ use serde_json::Value;
 use crate::env::Env;
 use crate::error::{CliError, Exit};
 use crate::files::SCHEMA_FILE;
+use crate::providers::{Choice, Chosen};
+use crate::vendor::Vendor;
 
 /// The environment every command reads when nothing else says otherwise.
 pub const DEFAULT_ENVIRONMENT: &str = "development";
@@ -34,11 +36,33 @@ pub struct Cloud {
     pub withhold_env: bool,
 }
 
+/// Where a command reads from, settled before a client or a credential for
+/// either exists: a vendor never sees what proves this host to penv.cloud.
+pub enum Opened {
+    Cloud(Box<Cloud>),
+    Vendor(Box<Vendor>),
+}
+
+impl Opened {
+    pub fn open(env: &Env, detection: &Detection) -> Result<Opened, CliError> {
+        trust(env, detection.is_agent() || crate::agent::flagged())?;
+        Ok(match crate::providers::choose(env)? {
+            Choice::Penv(chosen) => Opened::Cloud(Box::new(Cloud::at(chosen, env, detection)?)),
+            Choice::Vendor(vendor) => Opened::Vendor(vendor),
+        })
+    }
+}
+
 impl Cloud {
     pub fn open(env: &Env, detection: &Detection) -> Result<Cloud, CliError> {
+        match Opened::open(env, detection)? {
+            Opened::Cloud(cloud) => Ok(*cloud),
+            Opened::Vendor(vendor) => Err(vendor.unsupported("this command")),
+        }
+    }
+
+    fn at(chosen: Chosen, env: &Env, detection: &Detection) -> Result<Cloud, CliError> {
         let policy = Policy::for_(detection, crate::agent::flagged());
-        trust(env, detection.is_agent() || crate::agent::flagged())?;
-        let chosen = crate::providers::chosen(env)?;
         let api = Api::new(&chosen.url)
             .map_err(|e| refuse(e, None))?
             .stamped(detection.name(), detection.session_id.as_deref())
@@ -180,16 +204,24 @@ pub fn environment(flag: Option<&str>, env: &Env, schema: &Schema, schema_path: 
 
 /// The address the schema names. A schema with no header is local, and says so.
 pub fn address(schema: &Schema, environment: &str) -> Result<Address, CliError> {
-    match (&schema.org, &schema.project) {
-        (Some(org), Some(project)) => Ok(Address::new(org, project, environment)),
-        _ => Err(CliError::new(
-            "not_cloud",
-            format!(
-                "{SCHEMA_FILE} is not linked to a cloud project: it has no # @penv=org/project line."
-            ),
-            "Run penv pull to link it to a project you already have, or penv push to create one from this folder.",
-        )),
+    match schema.address() {
+        Some((org, project))
+            if !org.is_empty() || crate::providers::vendor_title(schema).is_some() =>
+        {
+            Ok(Address::new(&org, &project, environment))
+        }
+        _ => Err(unlinked()),
     }
+}
+
+fn unlinked() -> CliError {
+    CliError::new(
+        "not_cloud",
+        format!(
+            "{SCHEMA_FILE} is not linked to a cloud project: it has no # @penv=org/project line."
+        ),
+        "Run penv pull to link it to a project you already have, or penv push to create one from this folder.",
+    )
 }
 
 /// Give a schema with no header one of the projects this account can see, and
@@ -743,16 +775,18 @@ pub fn project_name(dir: &Path) -> String {
         .unwrap_or_else(|| "app".to_string())
 }
 
-/// Reads environments for one command: the cloud opens once, a bearer is minted
+/// Reads environments for one command: the provider opens once, a bearer is minted
 /// once per org for as long as the session's lifetime allows and only when the
-/// server has to be asked, and each address is read once through this host's
-/// cache.
+/// server has to be asked, and each address is read once, penv.cloud's through
+/// this host's cache.
 pub struct Fetcher<'a> {
     env: &'a Env,
     detection: &'a Detection,
-    cloud: Option<Cloud>,
+    opened: Option<Opened>,
     bearers: Vec<Minted>,
     read: Vec<(String, Vec<penv_cloud::api::CloudKey>)>,
+    /// What a vendor has at the addresses read, and penv does not read.
+    pub other_kind: Vec<String>,
 }
 
 impl<'a> Fetcher<'a> {
@@ -760,9 +794,10 @@ impl<'a> Fetcher<'a> {
         Fetcher {
             env,
             detection,
-            cloud: None,
+            opened: None,
             bearers: Vec::new(),
             read: Vec::new(),
+            other_kind: Vec::new(),
         }
     }
 
@@ -772,10 +807,22 @@ impl<'a> Fetcher<'a> {
         if let Some((_, keys)) = self.read.iter().find(|(l, _)| *l == label) {
             return Ok(keys.clone());
         }
-        if self.cloud.is_none() {
-            self.cloud = Some(Cloud::open(self.env, self.detection)?);
+        if self.opened.is_none() {
+            self.opened = Some(Opened::open(self.env, self.detection)?);
         }
-        let cloud = self.cloud.as_ref().expect("opened above");
+        let cloud = match self.opened.as_ref().expect("opened above") {
+            Opened::Cloud(cloud) => cloud,
+            Opened::Vendor(vendor) => {
+                let held = vendor.read(at)?;
+                vendor.report(at, &held);
+                self.read.push((label, held.keys.clone()));
+                self.other_kind.extend(held.other_kind);
+                return Ok(held.keys);
+            }
+        };
+        if at.org.is_empty() {
+            return Err(unlinked());
+        }
         cloud.require(Capability::Read)?;
         let now = SystemClock.now();
         self.bearers
@@ -839,9 +886,10 @@ impl<'a> Fetcher<'a> {
 
     /// Whether the provider read last can do this; false before any read.
     pub fn can(&self, capability: Capability) -> bool {
-        self.cloud
-            .as_ref()
-            .is_some_and(|cloud| cloud.provider.can(capability))
+        match &self.opened {
+            Some(Opened::Cloud(cloud)) => cloud.provider.can(capability),
+            _ => false,
+        }
     }
 
     pub fn values(&mut self, at: &Address) -> Result<penv_schema::Values, CliError> {

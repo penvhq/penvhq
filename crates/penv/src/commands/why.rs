@@ -43,7 +43,18 @@ pub fn run(
     // Where the value came from.
     let relative = |p: &Path| show(p.strip_prefix(&dir).unwrap_or(p));
     let origin = resolved.layers.origin.get(name).map(|p| relative(p));
+    let provider = resolved.vendor.as_deref().unwrap_or("penv.cloud");
     let from = match (&origin, raw) {
+        _ if redacted && resolved.vendor.is_some() => match resolved.layers.redacted.get(name) {
+            Some(file) if resolved.cloud.is_none() => format!(
+                "a # penv:redacted marker in {}: {provider} did not give penv the value",
+                relative(file)
+            ),
+            _ => format!(
+                "{provider} {}, withheld: it does not give penv the value",
+                resolved.cloud.as_deref().unwrap_or(&environment)
+            ),
+        },
         _ if redacted => match (&resolved.cloud, resolved.layers.redacted.get(name)) {
             (Some(c), _) => format!(
                 "penv.cloud {c}, withheld: the environment is write-only and only workload identities read it"
@@ -61,7 +72,7 @@ pub fn run(
         (None, Some(_)) => resolved
             .cloud
             .clone()
-            .map(|c| format!("penv.cloud {c}"))
+            .map(|c| format!("{provider} {c}"))
             .unwrap_or_else(|| "a value file".into()),
         (_, None) => match key.and_then(|k| k.default.as_ref()) {
             Some(_) => ".env.schema (the default)".to_string(),

@@ -63,6 +63,9 @@ fn parse_source(
                 .collect()));
         }
     };
+    schema
+        .warnings
+        .extend(crate::providers::missing_colon(&schema, source));
     let dir = path.parent().unwrap_or(Path::new("."));
     for import in schema.imports.clone() {
         let target = dir.join(&import.path);
@@ -459,6 +462,8 @@ pub struct Resolved {
     pub errors: Vec<ResolveError>,
     /// The cloud address read, when there was one.
     pub cloud: Option<String>,
+    /// What a person calls the provider, when it is not penv.cloud.
+    pub vendor: Option<String>,
     pub layers: Layers,
     /// Files `penv()` created because an environment had none.
     pub created: Vec<PathBuf>,
@@ -472,8 +477,8 @@ pub struct Resolved {
     pub generated: Vec<(String, PathBuf)>,
     /// `random()` keys left for the first `penv run` to generate.
     pub pending: Vec<String>,
-    /// Keys present in penv.cloud and withheld because the environment is
-    /// write-only, which no local layer supplies. Never the same as missing.
+    /// Keys the provider has and withholds, which no local layer supplies: a
+    /// write-only environment in penv.cloud. Never the same as missing.
     pub redacted: Vec<String>,
     /// The deploy bundle read in place of the cloud, when `PENV_BUNDLE_KEY` opened one.
     pub bundle: Option<PathBuf>,
@@ -527,6 +532,7 @@ pub fn values_with(
     check_environment(environment)?;
     let mut out = Resolved {
         environment: environment.to_string(),
+        vendor: crate::providers::vendor_title(schema),
         ..Resolved::default()
     };
     let local = layers(dir, &penv_dotenv::cascade(environment))?;
@@ -662,8 +668,8 @@ pub fn sealed_values(resolved: &Resolved, env: &Env, placeholders: &[(String, St
     .values
 }
 
-/// The refusal for keys a command would receive and cannot: penv.cloud holds
-/// them write-only. `None` when every key has a value to hand over.
+/// The refusal for keys a command would receive and cannot: the provider
+/// withholds them. `None` when every key has a value to hand over.
 pub fn withheld(resolved: &Resolved) -> Option<CliError> {
     let names = &resolved.redacted;
     if names.is_empty() {
@@ -677,6 +683,16 @@ pub fn withheld(resolved: &Resolved) -> Option<CliError> {
     } else {
         ("are", "them", "values")
     };
+    if let Some(title) = &resolved.vendor {
+        return Some(
+            CliError::new(
+                "redacted",
+                format!("{title} has {listed} in {env}, and does not give penv the {values}."),
+                format!("Set {them} in {local}."),
+            )
+            .with_exit(Exit::EnvironmentRefused),
+        );
+    }
     let fix = if resolved.cloud.is_some() {
         format!(
             "Run it where a workload identity (OIDC, AWS IAM or bound keypair) reads the environment, or set {them} in {local}."
@@ -699,8 +715,9 @@ pub fn report(resolved: &Resolved, dir: &Path) {
     let env = &resolved.environment;
     warn_unset(&resolved.errors);
     if resolved.offline {
+        let provider = resolved.vendor.as_deref().unwrap_or("the cloud");
         crate::ui::warn(&format!(
-            "the cloud could not be reached, so {env} used {}.",
+            "{provider} could not be reached, so {env} used {}.",
             resolved.layers.names()
         ));
     }
@@ -712,9 +729,11 @@ pub fn report(resolved: &Resolved, dir: &Path) {
             .map(|(key, file)| format!("{key} ({})", show(file)))
             .collect::<Vec<_>>()
             .join(", ");
-        crate::ui::warn(&format!(
-            "local files replaced the cloud value of {listed}."
-        ));
+        let whose = match &resolved.vendor {
+            Some(title) => format!("{title}'s"),
+            None => "the cloud".to_string(),
+        };
+        crate::ui::warn(&format!("local files replaced {whose} value of {listed}."));
     }
     for (key, path) in &resolved.generated {
         crate::ui::note(&format!("generated {key} and kept it in {}.", show(path)));
@@ -895,7 +914,7 @@ fn random_text(spec: RandomSpec) -> Result<String, CliError> {
 }
 
 fn own(schema: &Schema) -> Option<(String, String)> {
-    Some((schema.org.clone()?, schema.project.clone()?))
+    schema.address()
 }
 
 /// `penv(KEY)`, `penv(env/KEY)`, `penv(project/env/KEY)`, `penv(org/project/env/KEY)`.
@@ -923,19 +942,22 @@ fn reference(
     if parts.iter().any(|p| p.is_empty()) {
         return Err(bad());
     }
+    let vendor = crate::providers::vendor_title(schema);
     let (target, env_name, key) = match parts.as_slice() {
         [key] => (own(schema), environment.to_string(), *key),
         [e, key] => (own(schema), e.to_string(), *key),
-        [project, e, key] => match &schema.org {
-            Some(org) => (
-                Some((org.clone(), project.to_string())),
-                e.to_string(),
-                *key,
-            ),
+        [project, e, key] => match own(schema) {
+            Some((org, _)) => (Some((org, project.to_string())), e.to_string(), *key),
             None => return Err(no_header(written)),
         },
         [org, project, e, key] => (
             Some((org.to_string(), project.to_string())),
+            e.to_string(),
+            *key,
+        ),
+        // A vendor's project may hold slashes.
+        [org, project @ .., e, key] if vendor.is_some() => (
+            Some((org.to_string(), project.join("/"))),
             e.to_string(),
             *key,
         ),
@@ -965,33 +987,68 @@ fn reference(
         }
         let local = files()?;
         if local.redacted.contains_key(key) {
-            return Err(withheld_reference(written, key, &env_name, false));
+            return Err(withheld_reference(written, key, &env_name, false, None));
         }
         return Ok(computed(local.raw));
     };
     let at = Address::new(&org, &project, &env_name);
     let (cloud, redacted) = match fetcher.values(&at) {
         Ok(values) => (values, fetcher.redacted(&at)?),
-        Err(error) if error.code == "offline" && same_project => (Values::new(), Vec::new()),
+        // A vendor's own project falls back only where the run itself would.
+        Err(error)
+            if error.code == "offline"
+                && same_project
+                && (vendor.is_none() || env_name == penv_cloud::cache::DEV_ENVIRONMENT) =>
+        {
+            (Values::new(), Vec::new())
+        }
         Err(error) => return Err(error),
     };
     let redacted = redacted.iter().any(|name| name == key);
     if !same_project {
         if redacted {
-            return Err(withheld_reference(written, key, &env_name, true));
+            return Err(withheld_reference(
+                written,
+                key,
+                &env_name,
+                true,
+                vendor.as_deref(),
+            ));
         }
         return Ok(cloud.get(key).cloned().unwrap_or_default());
     }
     let local = files()?;
     if redacted && local.raw.get(key).is_none_or(|r| r.text.is_empty()) {
-        return Err(withheld_reference(written, key, &env_name, true));
+        return Err(withheld_reference(
+            written,
+            key,
+            &env_name,
+            true,
+            vendor.as_deref(),
+        ));
     }
     Ok(computed(overlay(&cloud, local).raw))
 }
 
-/// `penv(...)` named a key penv.cloud holds write-only for this identity.
-fn withheld_reference(written: &str, key: &str, env_name: &str, cloud: bool) -> CliError {
+/// `penv(...)` named a key the provider withholds from this identity.
+fn withheld_reference(
+    written: &str,
+    key: &str,
+    env_name: &str,
+    cloud: bool,
+    vendor: Option<&str>,
+) -> CliError {
     let local = format!(".env.{env_name}.local");
+    if let Some(title) = vendor {
+        return CliError::new(
+            "redacted",
+            format!(
+                "{title} has {key} in {env_name}, and does not give penv the value, so penv({written}) cannot read it."
+            ),
+            format!("Set {key} in {local}, if it is a key of this project."),
+        )
+        .with_exit(Exit::EnvironmentRefused);
+    }
     let fix = if cloud {
         format!(
             "Run it where a workload identity (OIDC, AWS IAM or bound keypair) reads {env_name}, or set {key} in {local}."

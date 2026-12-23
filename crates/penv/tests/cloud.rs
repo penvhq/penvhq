@@ -2306,12 +2306,12 @@ fn penv_named_as_the_provider_reads_like_no_prefix() {
 fn a_provider_penv_does_not_have_is_refused_by_name_before_any_request() {
     let mock = Mock::new();
     mock.on("GET", ENVS, 200, &values_body());
-    let workspace = Workspace::new(&[(".env.schema", &provider_schema("doppler:"))]);
+    let workspace = Workspace::new(&[(".env.schema", &provider_schema("nosuch:"))]);
     let out = run_values(&workspace, &mock, &[]);
     assert_ne!(out.status.code(), Some(0));
     let said = format!("{}{}", stdout(&out), stderr(&out));
     assert!(
-        said.contains("unknown_provider") && said.contains("doppler") && said.contains("penv"),
+        said.contains("unknown_provider") && said.contains("nosuch") && said.contains("penv"),
         "{said}"
     );
     assert!(

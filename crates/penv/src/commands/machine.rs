@@ -12,6 +12,7 @@ use crate::output::{Output, Report};
 /// Bind this host to a machine identity: a new Ed25519 key, its public half
 /// sent once, and the counter that makes a copied keychain visible.
 pub fn enroll(out: &Output, _cwd: &Path, secret: &str, env: &Env) -> Result<Report, CliError> {
+    crate::providers::penv_only(env, "penv machine")?;
     if secret.is_empty() {
         return Err(CliError::new(
             "no_secret",
