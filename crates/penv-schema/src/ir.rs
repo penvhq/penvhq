@@ -73,9 +73,10 @@ pub struct Import {
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Schema {
-    /// The provider `@penv=` names before a colon (`doppler:acme/api`); none
-    /// means penv.cloud.
+    /// The provider `@penv=` names before a colon (`doppler:api`,
+    /// `cloudflare.workers:api`); none means penv.cloud.
     pub provider: Option<String>,
+    /// `None` beside a project: the vendor's address has no org.
     pub org: Option<String>,
     pub project: Option<String>,
     pub schema_version: u32,
@@ -147,9 +148,16 @@ impl Schema {
         out
     }
 
-    /// True when the file names a cloud project.
+    /// True when the file names a project in a provider.
     pub fn is_cloud(&self) -> bool {
-        self.org.is_some() && self.project.is_some()
+        self.project.is_some()
+    }
+
+    /// The org and project `@penv=` names. The org is empty where the vendor's
+    /// address has none.
+    pub fn address(&self) -> Option<(String, String)> {
+        let project = self.project.clone()?;
+        Some((self.org.clone().unwrap_or_default(), project))
     }
 
     pub fn to_json(&self) -> Value {
