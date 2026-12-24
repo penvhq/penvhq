@@ -1,10 +1,10 @@
 # Changelog
 
-## Unreleased
+## 1.3.0
 
 ### Added
 - **penv reads other secret stores.** `@penv=doppler:api` in `.env.schema`, or `--provider`, makes `run`, `check`, `pull`, `reveal`, `bundle`, `scan` and `why` read from that vendor, with its own credential from your environment. `penv provider ls` lists the vendors. Nothing from a vendor is cached, so every command asks it again; offline, only `development` runs, on local files. A vendor records no write times penv reads, so `@rotate` is not checked. See [docs/PROVIDERS.md](docs/PROVIDERS.md).
-- **`penv set`, `unset` and `push` write to a vendor that takes writes.** penv shows what will change and asks. Without a terminal, `--to <provider>:<address>/<environment>` must name the destination, or the write fails with `confirmation_required` (exit 4). A coding agent cannot write to a vendor. `push` deletes nothing at the vendor or on disk.
+- **`penv set`, `unset` and `push` write to a vendor that takes writes.** penv shows what will change and asks. Without a terminal, `--to <provider>:<address>/<environment>` must name the destination, or the write fails with `confirmation_required` (exit 4). A coding agent cannot write to a vendor. `push` deletes nothing at the vendor or on disk. On a Cloudflare Pages project that you deploy with Wrangler, put plain variables in the Wrangler file: the next deploy removes one that `penv push` added.
 - **`--dry-run` on `set`, `unset` and `push`** shows the plan and sends nothing.
 - **`penv provider`** has `ls`, `show`, `new`, `test`, `add` and `rm`. `new` and `test` make a vendor from a TOML file and recorded cases, with no Rust. `add` lets penv start a vendor's own program, such as `onepassword-cli`, or installs a private vendor; it needs a person. Programs are read only, on macOS and Linux.
 - **`[providers.<name>.environments]` and `[providers.<name>.keys]`** in `.penv/config.toml` map your names to the vendor's.

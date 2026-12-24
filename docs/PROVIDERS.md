@@ -128,6 +128,8 @@ Ctrl-C while penv writes cannot take a request back. penv says so and ends: chec
 
 Some vendors keep secrets and readable variables apart. A sensitive key only goes to the secrets. A key marked `@sensitive=false` goes to the variables, or to the secrets where penv does not write variables. The plan says which.
 
+**Cloudflare Pages with a Wrangler file:** the next `wrangler` deploy removes a plain variable that `penv push` added, so put it in the Wrangler file too. A secret stays. A push is used from the next deployment on.
+
 Not every vendor takes writes. `penv provider show` lists `write` where it does.
 
 ## Vendors read through a program
