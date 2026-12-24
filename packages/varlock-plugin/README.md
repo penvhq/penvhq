@@ -1,6 +1,6 @@
 # penv.cloud plugin for [varlock](https://varlock.dev)
 
-Loads [penv.cloud](https://penv.cloud) values into [varlock](https://varlock.dev/guides/plugins/). It reads the `@penv=org/project` header and `penv(...)` addresses the [penv CLI](https://github.com/penvhq/penvhq) reads, so one `.env.schema` serves both.
+Loads [penv.cloud](https://penv.cloud) values into [varlock](https://varlock.dev/guides/plugins/). It reads the `@penv=org/project` header and `penv(...)` addresses the [penv CLI](https://github.com/penvhq/penvhq) reads, so one `.env.schema` serves both. It reads penv.cloud only: a schema that names another [provider](https://github.com/penvhq/penvhq/blob/main/docs/PROVIDERS.md), such as `doppler:api`, is refused.
 
 ## Install
 

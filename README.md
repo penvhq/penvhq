@@ -7,6 +7,7 @@
 <p align="center">
   <a href="#install">Install</a> ·
   <a href="#quickstart">Quickstart</a> ·
+  <a href="#providers">Providers</a> ·
   <a href="#decorators">Decorators</a> ·
   <a href="#functions">Functions</a> ·
   <a href="#filters">Filters</a> ·
@@ -16,7 +17,7 @@
 
 ---
 
-penv validates your `.env` files against a committed `.env.schema`, starts your command with the resolved values, and masks secrets in its output. It runs offline; [penv.cloud](https://penv.cloud/?ref=gh) is optional.
+penv validates your `.env` files against a committed `.env.schema`, starts your command with the resolved values, and masks secrets in its output. Local `.env` files work offline. [penv.cloud](https://penv.cloud/?ref=gh) and [other providers](#providers) are optional.
 
 ## Install
 
@@ -38,6 +39,50 @@ penv run -- pnpm dev      # validates, injects, masks
 ```
 
 Bare `penv` shows the project state and the one next command to run.
+
+## Providers
+
+Keep your values where they are. One schema line points penv at the store:
+
+```sh
+# .env.schema
+# @penv=doppler:api
+```
+
+```bash
+export DOPPLER_TOKEN=...                    # from your shell or CI, never from .env
+penv run --env production -- npm start
+penv provider show doppler                  # its schema line, variables, read or write
+```
+
+penv asks for the environment by your name, `production`. Where the store names it `prd`, or names a key differently, map it:
+
+```toml
+# .penv/config.toml
+[providers.doppler.environments]
+production = "prd"
+
+[providers.doppler.keys]
+DATABASE_URL = "db-url"
+```
+
+Where a provider takes writes, `set`, `unset` and `push` show a plan and ask `y/N`:
+
+```bash
+penv push --env production --dry-run        # the plan, nothing is sent
+penv push --env production
+```
+
+A coding agent cannot write to these providers. penv.cloud is not involved: no console approval, audit or cache, and `@rotate` is not checked.
+
+The 26 providers, as `penv provider ls` lists them:
+
+| Access | Providers |
+|---|---|
+| Read and write | `aws-sm`, `bitbucket-deployments`, `circleci`, `cloudflare` (`.workers`, `.pages`), `doppler`, `fly`, `github-actions`, `gitlab-ci`, `hcp-terraform`, `infisical`, `nomad`, `phase`, `supabase`, `vault`, `vercel` |
+| Read only | `aws-ssm`, `azure-key-vault`, `bitwarden`, `gcp-secret-manager`, `heroku`, `kubernetes`, `onepassword`, `onepassword-cli`, `pulumi-esc`, `render`, `scaleway` |
+
+GitHub Actions never gives values back, only names. `bitwarden` and `onepassword-cli` run the vendor's program, which a person allows first. Full rules: [`docs/PROVIDERS.md`](docs/PROVIDERS.md).
 
 ## The schema
 
