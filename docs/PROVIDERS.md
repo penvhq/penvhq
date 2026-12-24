@@ -24,7 +24,7 @@ Set the variables `show` names, then run your command. penv reads them from the 
 export DOPPLER_TOKEN=...
 penv check --env production
 penv run --env production -- npm start
-penv run --provider vault -- npm start      # another provider, for this command
+penv run --provider phase -- npm start      # another provider, for this command
 ```
 
 | Setting | Precedence, first wins |
