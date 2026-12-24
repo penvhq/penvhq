@@ -24,7 +24,7 @@ Set the variables `show` names, then run your command. penv reads them from the 
 export DOPPLER_TOKEN=...
 penv check --env production
 penv run --env production -- npm start
-penv run --provider vault -- npm start      # another provider, for this command
+penv run --provider phase -- npm start      # another provider, for this command
 ```
 
 | Setting | Precedence, first wins |
@@ -127,6 +127,8 @@ Ctrl-C while penv writes cannot take a request back. penv says so and ends: chec
 `push` deletes nothing: not at the vendor (`--prune` is refused), and not your files.
 
 Some vendors keep secrets and readable variables apart. A sensitive key only goes to the secrets. A key marked `@sensitive=false` goes to the variables, or to the secrets where penv does not write variables. The plan says which.
+
+**Cloudflare Pages with a Wrangler file:** the next `wrangler` deploy removes a plain variable that `penv push` added, so put it in the Wrangler file too. A secret stays. A push is used from the next deployment on.
 
 Not every vendor takes writes. `penv provider show` lists `write` where it does.
 
