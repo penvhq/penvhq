@@ -124,7 +124,7 @@ Precedence, highest first: the process environment (a key it already sets keeps 
 
 An environment name is letters, digits, `-`, `_` and inner dots, and never `local` or a suffix that names a non-value file (`schema`, `example`, `sample`, `template`, `defaults`, `vault`, `keys`, `me`), because it becomes part of a file name. `.env.vault`, `.env.keys` and `.env.me` (dotenv-vault, dotenvx) are never read as values. `@import` refuses a value file: its values would become defaults that `penv schema` prints past every guard.
 
-`penv(address)` reads another environment's value: `penv()` (the key it sits on, the form `@penvhq/varlock-plugin` writes), `penv(KEY)`, `penv(env/KEY)`, `penv(project/env/KEY)`, `penv(org/project/env/KEY)`, with `@penv=` supplying what is left out. Under a header it reads the cloud, with this machine's files for that environment laid over it when it is the same project. Without one it reads that environment's files, and creates an empty `.env.<env>` (or `.env` for development) when there is none. Each address is read once per command.
+`penv(address)` reads another environment's value: `penv()` (the key it sits on, the form `@penvhq/varlock-plugin` writes), `penv(KEY)`, `penv(env/KEY)`, `penv(project/env/KEY)`, `penv(org/project/env/KEY)`, with `@penv=` supplying what is left out. Under a header it reads the provider (penv.cloud or a vendor), with this machine's files for that environment laid over it when it is the same project. Without one it reads that environment's files, and creates an empty `.env.<env>` (or `.env` for development) when there is none. Each address is read once per command.
 
 The files penv writes (from `pull`, `set`) are plain: UTF-8 without BOM, LF, `KEY=value`, upper snake case keys, no `export`, no spaces around `=`, quotes only when needed, a value holding `$` single-quoted so it reads back literally, no duplicates, and one kind of comment only: the redacted marker `pull` writes (section 8, Write-only keys). `set` and `unset` change their one key's lines, that key's marker included, and leave the rest of the file as written.
 
@@ -524,4 +524,4 @@ From 1.0.0, a minor or patch release keeps these as they are, and changing one i
 
 Not covered: the wording of text meant for a person (read the JSON instead), `hook` and `lsp`, whose other side is a harness or an editor, and a guard marked experimental, today Copilot CLI.
 
-`1.0.0` is the current release. Later changes follow semver: fixes in a patch, additions in a minor, breaking changes in a major.
+`1.0.0` was the first stable release. Later changes follow semver: fixes in a patch, additions in a minor, breaking changes in a major.
