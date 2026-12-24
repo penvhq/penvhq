@@ -1,0 +1,9 @@
+Source = "assumed"
+
+[[Exchange]]
+Request = "GET /v1/projects/api/secrets"
+Status = 401
+Response = '{"error": {"code": 401, "message": "request failed", "status": "UNAUTHENTICATED"}}'
+
+[Expect]
+Outcome = "auth"

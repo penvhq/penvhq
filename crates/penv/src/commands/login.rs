@@ -15,6 +15,7 @@ use crate::output::{Output, Report};
 /// Sign a person in with a device code. The credential goes to the OS keychain
 /// and nowhere else.
 pub fn run(out: &Output, _cwd: &Path, env: &Env, agent_flag: bool) -> Result<Report, CliError> {
+    crate::providers::penv_only(env, "penv login")?;
     let tty = std::io::stdout().is_terminal();
     let detection = detect_here(env, tty);
     person_only(

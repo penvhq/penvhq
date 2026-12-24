@@ -1,0 +1,24 @@
+# STRIPE_KEY is sensitive but sits in variables, where people can read it.
+# penv writes the secret first and deletes the readable copy second.
+Source = "https://docs.github.com/en/rest/actions/variables"
+Set = ["STRIPE_KEY"]
+Existing = { variables = ["STRIPE_KEY"] }
+
+[[Exchange]]
+Request = "GET /repos/acme/api/environments/production/secrets/public-key"
+Status = 200
+Response = '{"key_id": "568250167242549743", "key": "{{ fake.public_key }}"}'
+
+[[Exchange]]
+Request = "PUT /repos/acme/api/environments/production/secrets/STRIPE_KEY"
+Body = '{"encrypted_value": "{{ fake.STRIPE_KEY | sealed }}", "key_id": "568250167242549743"}'
+Status = 201
+Response = ""
+
+[[Exchange]]
+Request = "DELETE /repos/acme/api/environments/production/variables/STRIPE_KEY"
+Status = 204
+Response = ""
+
+[Expect]
+Accepted = ["STRIPE_KEY"]

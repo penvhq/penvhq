@@ -1,0 +1,10 @@
+Source = "https://devcenter.heroku.com/articles/platform-api-reference#config-vars-info-for-app"
+
+[[Exchange]]
+Request = "GET /apps/api-production/config-vars"
+Headers = { accept = "application/vnd.heroku+json; version=3", authorization = "Bearer {{ fake.token }}" }
+Status = 200
+Response = '{"DATABASE_URL": "{{ fake.DATABASE_URL }}", "LOG_LEVEL": "{{ fake.LOG_LEVEL }}"}'
+
+[Expect]
+Values = ["DATABASE_URL", "LOG_LEVEL"]

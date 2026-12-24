@@ -1,0 +1,17 @@
+# GitLab masks no value that is too short.
+Source = "https://docs.gitlab.com/ci/variables/#mask-a-cicd-variable"
+Set = ["STRIPE_KEY"]
+
+[Address]
+Project = "7"
+
+[[Exchange]]
+Request = "POST /api/v4/projects/7/variables"
+Headers = { authorization = "Bearer {{ fake.token }}" }
+Body = '{"key": "STRIPE_KEY", "value": "{{ fake.STRIPE_KEY }}", "environment_scope": "production", "masked": true, "raw": true}'
+Status = 400
+Response = '{"message": {"value": ["{{ fake.STRIPE_KEY }} is invalid"]}}'
+
+[Expect]
+Refused = ["STRIPE_KEY"]
+Outcome = "invalid_response"

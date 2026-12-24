@@ -1,0 +1,20 @@
+Source = "https://developer.hashicorp.com/vault/api-docs/secret/kv/kv-v2"
+Existing = ["OLD_TOKEN"]
+Unset = ["OLD_TOKEN"]
+
+[Address]
+Org = "secret"
+
+[[Exchange]]
+Request = "GET /v1/secret/data/api/production"
+Status = 200
+Response = '{"data": {"data": {"OLD_TOKEN": "{{ decoy.OLD_TOKEN }}", "PORT": 5432}, "metadata": {"version": 7}}}'
+
+[[Exchange]]  # the same write as a set, with the key left out
+Request = "POST /v1/secret/data/api/production"
+Body = '{"options": {"cas": 7}, "data": {"PORT": 5432}}'
+Status = 200
+Response = '{"data": {"version": 8}}'
+
+[Expect]
+Accepted = ["OLD_TOKEN"]

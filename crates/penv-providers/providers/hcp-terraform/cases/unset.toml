@@ -1,0 +1,12 @@
+Source = "https://developer.hashicorp.com/terraform/cloud-docs/api-docs/workspace-variables"
+Existing = ["OLD_TOKEN"]
+Unset = ["OLD_TOKEN"]
+
+[[Exchange]]
+Request = "DELETE /api/v2/workspaces/workspace_id/vars/var_id-OLD_TOKEN"
+Headers = { authorization = "Bearer {{ fake.token }}", content-type = "application/vnd.api+json" }
+Status = 204
+Response = ''
+
+[Expect]
+Accepted = ["OLD_TOKEN"]

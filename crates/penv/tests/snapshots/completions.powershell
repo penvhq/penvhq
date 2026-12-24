@@ -12,9 +12,11 @@ Register-ArgumentCompleter -Native -CommandName 'penv', 'penv.exe' -ScriptBlock 
         '--output' = @()
         '--env' = @()
         '--org' = @()
+        '--to' = @()
         '--value' = @()
         '--out' = @()
         '--approval' = @()
+        '--program' = @()
     }
 
     $words = @($commandAst.CommandElements | Select-Object -Skip 1 | Where-Object { $_ -is [StringConstantExpressionAst] } | ForEach-Object { $_.Value })
@@ -71,6 +73,7 @@ Register-ArgumentCompleter -Native -CommandName 'penv', 'penv.exe' -ScriptBlock 
             [CompletionResult]::new('env', 'env', [CompletionResultType]::ParameterValue, 'A project''s environments: ls, new, rename, copy, rm')
             [CompletionResult]::new('machine', 'machine', [CompletionResultType]::ParameterValue, 'Identities for servers and CI')
             [CompletionResult]::new('app', 'app', [CompletionResultType]::ParameterValue, 'Apps you have connected to your environments')
+            [CompletionResult]::new('provider', 'provider', [CompletionResultType]::ParameterValue, 'The secrets providers penv reads from: ls, show, new, test, add, rm')
             [CompletionResult]::new('upgrade', 'upgrade', [CompletionResultType]::ParameterValue, 'Replace penv with the latest release')
             [CompletionResult]::new('completions', 'completions', [CompletionResultType]::ParameterValue, 'Print the shell completion script')
             [CompletionResult]::new('hook', 'hook', [CompletionResultType]::ParameterValue, 'Run as a harness hook; a payload it cannot read is refused')
@@ -109,6 +112,8 @@ Register-ArgumentCompleter -Native -CommandName 'penv', 'penv.exe' -ScriptBlock 
             [CompletionResult]::new('--env', '--env', [CompletionResultType]::ParameterValue, 'The environment to write to')
             [CompletionResult]::new('--org', '--org', [CompletionResultType]::ParameterValue, 'The organisation that owns a project penv is about to create')
             [CompletionResult]::new('--prune', '--prune', [CompletionResultType]::ParameterValue, 'Delete cloud keys the schema no longer lists')
+            [CompletionResult]::new('--to', '--to', [CompletionResultType]::ParameterValue, 'The vendor''s own address to push to, where nobody can answer: <provider>:<address>/<environment>. That push deletes nothing')
+            [CompletionResult]::new('--dry-run', '--dry-run', [CompletionResultType]::ParameterValue, 'Show what would change at the vendor, and send nothing')
             [CompletionResult]::new('--json', '--json', [CompletionResultType]::ParameterValue, 'Emit JSON on stdout, whatever stdout is attached to')
             [CompletionResult]::new('--format', '--format', [CompletionResultType]::ParameterValue, 'Pick the output format: json or text')
             [CompletionResult]::new('--agent', '--agent', [CompletionResultType]::ParameterValue, 'Treat this session as an agent: JSON out, values masked')
@@ -140,6 +145,8 @@ Register-ArgumentCompleter -Native -CommandName 'penv', 'penv.exe' -ScriptBlock 
         'penv;set' {
             [CompletionResult]::new('--env', '--env', [CompletionResultType]::ParameterValue, 'The environment to write to')
             [CompletionResult]::new('--value', '--value', [CompletionResultType]::ParameterValue, 'Refused: a value passed here lands in the shell history')
+            [CompletionResult]::new('--to', '--to', [CompletionResultType]::ParameterValue, 'The vendor''s own address to write to, where nobody can answer: <provider>:<address>/<environment>')
+            [CompletionResult]::new('--dry-run', '--dry-run', [CompletionResultType]::ParameterValue, 'Show what would change at the vendor, and send nothing')
             [CompletionResult]::new('--json', '--json', [CompletionResultType]::ParameterValue, 'Emit JSON on stdout, whatever stdout is attached to')
             [CompletionResult]::new('--format', '--format', [CompletionResultType]::ParameterValue, 'Pick the output format: json or text')
             [CompletionResult]::new('--agent', '--agent', [CompletionResultType]::ParameterValue, 'Treat this session as an agent: JSON out, values masked')
@@ -148,6 +155,8 @@ Register-ArgumentCompleter -Native -CommandName 'penv', 'penv.exe' -ScriptBlock 
         }
         'penv;unset' {
             [CompletionResult]::new('--env', '--env', [CompletionResultType]::ParameterValue, 'The environment to write to')
+            [CompletionResult]::new('--to', '--to', [CompletionResultType]::ParameterValue, 'The vendor''s own address to write to, where nobody can answer: <provider>:<address>/<environment>')
+            [CompletionResult]::new('--dry-run', '--dry-run', [CompletionResultType]::ParameterValue, 'Show what would change at the vendor, and send nothing')
             [CompletionResult]::new('--json', '--json', [CompletionResultType]::ParameterValue, 'Emit JSON on stdout, whatever stdout is attached to')
             [CompletionResult]::new('--format', '--format', [CompletionResultType]::ParameterValue, 'Pick the output format: json or text')
             [CompletionResult]::new('--agent', '--agent', [CompletionResultType]::ParameterValue, 'Treat this session as an agent: JSON out, values masked')
@@ -362,6 +371,62 @@ Register-ArgumentCompleter -Native -CommandName 'penv', 'penv.exe' -ScriptBlock 
             break
         }
         'penv;app;revoke' {
+            [CompletionResult]::new('--json', '--json', [CompletionResultType]::ParameterValue, 'Emit JSON on stdout, whatever stdout is attached to')
+            [CompletionResult]::new('--format', '--format', [CompletionResultType]::ParameterValue, 'Pick the output format: json or text')
+            [CompletionResult]::new('--agent', '--agent', [CompletionResultType]::ParameterValue, 'Treat this session as an agent: JSON out, values masked')
+            [CompletionResult]::new('--provider', '--provider', [CompletionResultType]::ParameterValue, 'Read values from this provider instead of the one @penv= names')
+            break
+        }
+        'penv;provider' {
+            [CompletionResult]::new('ls', 'ls', [CompletionResultType]::ParameterValue, 'List the providers penv ships and the ones you added')
+            [CompletionResult]::new('show', 'show', [CompletionResultType]::ParameterValue, 'Show a provider''s @penv= line and the variables it needs, never a value')
+            [CompletionResult]::new('new', 'new', [CompletionResultType]::ParameterValue, 'Write the folder of a new provider for you to fill in')
+            [CompletionResult]::new('test', 'test', [CompletionResultType]::ParameterValue, 'Replay a provider''s recorded cases; nothing is sent')
+            [CompletionResult]::new('add', 'add', [CompletionResultType]::ParameterValue, 'Allow the program a provider is read with, or add your own provider''s folder')
+            [CompletionResult]::new('rm', 'rm', [CompletionResultType]::ParameterValue, 'Take back what add allowed or added')
+            [CompletionResult]::new('--json', '--json', [CompletionResultType]::ParameterValue, 'Emit JSON on stdout, whatever stdout is attached to')
+            [CompletionResult]::new('--format', '--format', [CompletionResultType]::ParameterValue, 'Pick the output format: json or text')
+            [CompletionResult]::new('--agent', '--agent', [CompletionResultType]::ParameterValue, 'Treat this session as an agent: JSON out, values masked')
+            [CompletionResult]::new('--provider', '--provider', [CompletionResultType]::ParameterValue, 'Read values from this provider instead of the one @penv= names')
+            break
+        }
+        'penv;provider;ls' {
+            [CompletionResult]::new('--json', '--json', [CompletionResultType]::ParameterValue, 'Emit JSON on stdout, whatever stdout is attached to')
+            [CompletionResult]::new('--format', '--format', [CompletionResultType]::ParameterValue, 'Pick the output format: json or text')
+            [CompletionResult]::new('--agent', '--agent', [CompletionResultType]::ParameterValue, 'Treat this session as an agent: JSON out, values masked')
+            [CompletionResult]::new('--provider', '--provider', [CompletionResultType]::ParameterValue, 'Read values from this provider instead of the one @penv= names')
+            break
+        }
+        'penv;provider;show' {
+            [CompletionResult]::new('--json', '--json', [CompletionResultType]::ParameterValue, 'Emit JSON on stdout, whatever stdout is attached to')
+            [CompletionResult]::new('--format', '--format', [CompletionResultType]::ParameterValue, 'Pick the output format: json or text')
+            [CompletionResult]::new('--agent', '--agent', [CompletionResultType]::ParameterValue, 'Treat this session as an agent: JSON out, values masked')
+            [CompletionResult]::new('--provider', '--provider', [CompletionResultType]::ParameterValue, 'Read values from this provider instead of the one @penv= names')
+            break
+        }
+        'penv;provider;new' {
+            [CompletionResult]::new('--json', '--json', [CompletionResultType]::ParameterValue, 'Emit JSON on stdout, whatever stdout is attached to')
+            [CompletionResult]::new('--format', '--format', [CompletionResultType]::ParameterValue, 'Pick the output format: json or text')
+            [CompletionResult]::new('--agent', '--agent', [CompletionResultType]::ParameterValue, 'Treat this session as an agent: JSON out, values masked')
+            [CompletionResult]::new('--provider', '--provider', [CompletionResultType]::ParameterValue, 'Read values from this provider instead of the one @penv= names')
+            break
+        }
+        'penv;provider;test' {
+            [CompletionResult]::new('--json', '--json', [CompletionResultType]::ParameterValue, 'Emit JSON on stdout, whatever stdout is attached to')
+            [CompletionResult]::new('--format', '--format', [CompletionResultType]::ParameterValue, 'Pick the output format: json or text')
+            [CompletionResult]::new('--agent', '--agent', [CompletionResultType]::ParameterValue, 'Treat this session as an agent: JSON out, values masked')
+            [CompletionResult]::new('--provider', '--provider', [CompletionResultType]::ParameterValue, 'Read values from this provider instead of the one @penv= names')
+            break
+        }
+        'penv;provider;add' {
+            [CompletionResult]::new('--program', '--program', [CompletionResultType]::ParameterValue, 'Accept only the program with this sha256')
+            [CompletionResult]::new('--json', '--json', [CompletionResultType]::ParameterValue, 'Emit JSON on stdout, whatever stdout is attached to')
+            [CompletionResult]::new('--format', '--format', [CompletionResultType]::ParameterValue, 'Pick the output format: json or text')
+            [CompletionResult]::new('--agent', '--agent', [CompletionResultType]::ParameterValue, 'Treat this session as an agent: JSON out, values masked')
+            [CompletionResult]::new('--provider', '--provider', [CompletionResultType]::ParameterValue, 'Read values from this provider instead of the one @penv= names')
+            break
+        }
+        'penv;provider;rm' {
             [CompletionResult]::new('--json', '--json', [CompletionResultType]::ParameterValue, 'Emit JSON on stdout, whatever stdout is attached to')
             [CompletionResult]::new('--format', '--format', [CompletionResultType]::ParameterValue, 'Pick the output format: json or text')
             [CompletionResult]::new('--agent', '--agent', [CompletionResultType]::ParameterValue, 'Treat this session as an agent: JSON out, values masked')

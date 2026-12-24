@@ -1,0 +1,16 @@
+# A project of another name, and one of another organization.
+Source = "https://supabase.com/docs/reference/api/v1-list-all-projects"
+
+[[Exchange]]
+Request = "GET /v1/projects"
+Headers = { authorization = "Bearer {{ fake.token }}" }
+Status = 200
+Response = '''
+[
+  {"id": "aaaaaaaaaaaaaaaastag", "ref": "aaaaaaaaaaaaaaaastag", "organization_id": "acme", "organization_slug": "acme", "name": "api staging", "region": "eu-west-1", "created_at": "2026-01-01T00:00:00Z", "status": "ACTIVE_HEALTHY"},
+  {"id": "aaaaaaaaaaaaaaaothr", "ref": "aaaaaaaaaaaaaaaothr", "organization_id": "other", "organization_slug": "other", "name": "api production", "region": "eu-west-1", "created_at": "2026-01-01T00:00:00Z", "status": "ACTIVE_HEALTHY"},
+  {"id": "aaaaaaaaaaaaaaaaprod", "ref": "aaaaaaaaaaaaaaaaprod", "organization_id": "acme", "organization_slug": "acme", "name": "api-production", "region": "eu-west-1", "created_at": "2026-01-01T00:00:00Z", "status": "ACTIVE_HEALTHY"}
+]'''
+
+[Expect]
+Outcome = "not_found"

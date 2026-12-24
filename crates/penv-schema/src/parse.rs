@@ -331,20 +331,17 @@ impl Parser {
     fn take_header(&mut self, block: &Block) {
         for d in &block.decorators {
             match d.name.as_str() {
-                "penv" => match d.value.as_deref().and_then(split_address) {
-                    Some((provider, org, project)) => {
-                        self.schema.provider = provider;
-                        self.schema.org = Some(org);
-                        self.schema.project = Some(project);
+                "penv" => match split_address(d.value.as_deref().unwrap_or_default()) {
+                    Ok(address) => {
+                        self.schema.provider = address.provider;
+                        self.schema.org = address.org;
+                        self.schema.project = Some(address.project);
                     }
-                    None => self.error(
+                    Err(takes) => self.error(
                         d.line,
                         d.column,
                         "invalid_header",
-                        format!(
-                            "line {}: @penv takes org/project, or provider:org/project",
-                            d.line
-                        ),
+                        format!("line {}: {takes}", d.line),
                     ),
                 },
                 "schema" => match d.value.as_deref().and_then(|v| v.parse::<u32>().ok()) {
@@ -863,21 +860,65 @@ impl Parser {
     }
 }
 
-/// `org/project` or `provider:org/project`. A provider is a lowercase word.
-fn split_address(v: &str) -> Option<(Option<String>, String, String)> {
+/// What `@penv=` names, or why it names nothing.
+struct Address {
+    provider: Option<String>,
+    org: Option<String>,
+    project: String,
+}
+
+/// `org/project` on penv.cloud. After `provider:` one part is the project; with
+/// more, the first is the org and the project holds the rest.
+fn split_address(v: &str) -> Result<Address, &'static str> {
+    const PENV: &str = "@penv takes org/project, or provider:org/project";
     let (provider, rest) = match v.split_once(':') {
-        Some((provider, rest)) if is_provider(provider) => (Some(provider.to_string()), rest),
-        Some(_) => return None,
+        Some((provider, rest)) if is_provider(provider) => (Some(provider), rest),
+        Some(_) => return Err(PENV),
         None => (None, v),
     };
     if rest.contains(':') {
-        return None;
+        return Err(PENV);
     }
-    let (org, project) = split_project(rest)?;
-    Some((provider, org, project))
+    let Some(vendor) = provider.filter(|provider| *provider != "penv") else {
+        let (org, project) = split_project(rest).ok_or(PENV)?;
+        return Ok(Address {
+            provider: provider.map(str::to_string),
+            org: Some(org),
+            project,
+        });
+    };
+    if !rest.split('/').all(is_part) {
+        return Err(
+            "@penv takes provider:project or provider:org/project, each part starting with a letter or digit and none holding two dots in a row",
+        );
+    }
+    let (org, project) = match rest.split_once('/') {
+        Some((org, project)) => (Some(org.to_string()), project),
+        None => (None, rest),
+    };
+    Ok(Address {
+        provider: Some(vendor.to_string()),
+        org,
+        project: project.to_string(),
+    })
 }
 
+/// A part of an address a vendor may be asked for.
+fn is_part(part: &str) -> bool {
+    part.starts_with(|c: char| c.is_ascii_alphanumeric())
+        && !part.contains("..")
+        && !part.contains(char::is_control)
+}
+
+/// `folder`, or `folder.name` for one product of a vendor with several.
 pub(crate) fn is_provider(name: &str) -> bool {
+    match name.split_once('.') {
+        Some((folder, product)) => is_provider_word(folder) && is_provider_word(product),
+        None => is_provider_word(name),
+    }
+}
+
+fn is_provider_word(name: &str) -> bool {
     !name.is_empty()
         && name.len() <= 32
         && name.starts_with(|c: char| c.is_ascii_lowercase())

@@ -1,0 +1,23 @@
+Source = "https://infisical.com/docs/api-reference/endpoints/secrets/update-many"
+Existing = ["DATABASE_URL"]
+Set = ["DATABASE_URL", "STRIPE_KEY"]
+
+[[Exchange]]
+Request = "PATCH /api/v4/secrets/batch"
+Headers = { authorization = "Bearer {{ fake.token }}" }
+Body = '''
+{"projectId": "api", "environment": "production", "mode": "failOnNotFound", "secrets": [
+  {"secretKey": "DATABASE_URL", "secretValue": "{{ fake.DATABASE_URL }}"}
+]}'''
+Status = 200
+Response = '{"secrets": [{"secretKey": "DATABASE_URL", "version": 2}]}'
+
+[[Exchange]]
+Request = "POST /api/v4/secrets/batch"
+Headers = { authorization = "Bearer {{ fake.token }}" }
+Body = '{"projectId": "api", "environment": "production", "secrets": [{"secretKey": "STRIPE_KEY", "secretValue": "{{ fake.STRIPE_KEY }}"}]}'
+Status = 200
+Response = '{"secrets": [{"secretKey": "STRIPE_KEY", "version": 1}]}'
+
+[Expect]
+Accepted = ["DATABASE_URL", "STRIPE_KEY"]

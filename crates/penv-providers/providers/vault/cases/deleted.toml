@@ -1,0 +1,13 @@
+# The newest version is deleted: 404 with metadata and no data, from path_data.go.
+Source = "https://github.com/hashicorp/vault-plugin-secrets-kv/blob/main/path_data.go"
+
+[Address]
+Org = "secret"
+
+[[Exchange]]
+Request = "GET /v1/secret/data/api/production"
+Status = 404
+Response = '{"data": {"data": null, "metadata": {"deletion_time": "2026-01-02T03:04:05Z", "destroyed": false, "version": 7}}}'
+
+[Expect]
+Outcome = "not_found"

@@ -1,0 +1,19 @@
+# Its keys have no value without a lease, and Phase leaves them out unless asked: fail rather than drop them.
+Source = "https://docs.phase.dev/public-api/dynamic-secrets"
+
+[[Exchange]]
+Request = "GET /v1/secrets/?app_id=api&env=production&path=/&dynamic=true"
+Headers = { authorization = "Bearer {{ fake.token }}" }
+Status = 200
+Response = '''
+[
+  {"id": "id-1", "key": "DATABASE_URL", "value": "{{ decoy.DATABASE_URL }}", "type": "secret", "lifecycle": "static",
+   "comment": "", "tags": [], "override": null, "path": "/", "folder": null, "keyDigest": "00", "version": 1,
+   "createdAt": "2026-01-01T00:00:00.000000Z", "updatedAt": "2026-01-01T00:00:00.000000Z", "environment": "env-1"},
+  {"id": "id-2", "name": "AWS IAM credentials", "type": "dynamic", "description": "", "environment": "env-1", "folder": null,
+   "path": "/", "defaultTtl": "01:00:00", "maxTtl": "1 00:00:00", "provider": "aws",
+   "keyMap": [{"id": "username", "keyName": "AWS_USERNAME", "keyDigest": "00"}], "lease": null}
+]'''
+
+[Expect]
+Outcome = "invalid_response"

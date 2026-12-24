@@ -1,0 +1,19 @@
+# Pages has production and preview, and nothing else.
+Source = "assumed"
+Name = "pages"
+
+[Address]
+Environment = "staging"
+
+[[Exchange]]
+Request = "GET /client/v4/accounts/acme/pages/projects/api"
+Headers = { authorization = "Bearer {{ fake.token }}" }
+Status = 200
+Response = '''
+{"success": true, "errors": [], "messages": [], "result": {"name": "api", "deployment_configs": {
+  "production": {"env_vars": {"DATABASE_URL": {"type": "secret_text", "value": ""}, "LOG_LEVEL": {"type": "plain_text", "value": "{{ decoy.LOG_LEVEL }}"}}},
+  "preview": {"env_vars": {"DATABASE_URL": {"type": "secret_text", "value": ""}, "LOG_LEVEL": {"type": "plain_text", "value": "{{ decoy.LOG_LEVEL }}"}, "PREVIEW_ONLY": {"type": "plain_text", "value": "{{ decoy.PREVIEW_ONLY }}"}}}
+}}}'''
+
+[Expect]
+Outcome = "invalid_response"

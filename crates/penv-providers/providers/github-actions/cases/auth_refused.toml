@@ -1,0 +1,9 @@
+Source = "https://docs.github.com/en/rest/authentication/authenticating-to-the-rest-api"
+
+[[Exchange]]
+Request = "GET /repos/acme/api/environments/production/secrets?per_page=100"
+Status = 401
+Response = '{"message": "Bad credentials", "documentation_url": "https://docs.github.com/rest"}'
+
+[Expect]
+Outcome = "auth"

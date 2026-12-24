@@ -1,0 +1,81 @@
+# The entry for all is on the first page and the own one on the last.
+Source = "https://docs.gitlab.com/api/project_level_variables/"
+
+[Address]
+Project = "7"
+
+[[Exchange]]
+Request = "GET /api/v4/projects/7/variables?per_page=100"
+Headers = { authorization = "Bearer {{ fake.token }}" }
+Status = 200
+Response = '''
+[
+  {"variable_type": "env_var", "key": "DATABASE_URL", "value": "{{ decoy.DATABASE_URL }}", "protected": false, "masked": false, "hidden": false, "raw": true, "environment_scope": "*", "description": null}
+]'''
+
+[[Exchange]]
+Request = "GET /api/v4/projects/7/variables?per_page=100&page=2"
+Headers = { authorization = "Bearer {{ fake.token }}" }
+Status = 200
+Response = '''
+[
+  {"variable_type": "env_var", "key": "STRIPE_KEY", "value": "{{ fake.STRIPE_KEY }}", "protected": false, "masked": true, "hidden": false, "raw": true, "environment_scope": "production", "description": null}
+]'''
+
+[[Exchange]]
+Request = "GET /api/v4/projects/7/variables?per_page=100&page=3"
+Headers = { authorization = "Bearer {{ fake.token }}" }
+Status = 200
+Response = '''
+[
+  {"variable_type": "env_var", "key": "DATABASE_URL", "value": "{{ fake.DATABASE_URL }}", "protected": false, "masked": false, "hidden": false, "raw": true, "environment_scope": "production", "description": null}
+]'''
+
+[[Exchange]]
+Request = "GET /api/v4/projects/7/variables?per_page=100&page=4"
+Headers = { authorization = "Bearer {{ fake.token }}" }
+Status = 200
+Response = '[]'
+
+[[Exchange]]
+Request = "GET /api/v4/projects/7/variables?per_page=100"
+Headers = { authorization = "Bearer {{ fake.token }}" }
+Status = 200
+Response = '''
+[
+  {"variable_type": "env_var", "key": "DATABASE_URL", "value": "{{ decoy.DATABASE_URL }}", "protected": false, "masked": false, "hidden": false, "raw": true, "environment_scope": "*", "description": null}
+]'''
+
+[[Exchange]]
+Request = "GET /api/v4/projects/7/variables?per_page=100&page=2"
+Headers = { authorization = "Bearer {{ fake.token }}" }
+Status = 200
+Response = '''
+[
+  {"variable_type": "env_var", "key": "STRIPE_KEY", "value": "{{ fake.STRIPE_KEY }}", "protected": false, "masked": true, "hidden": false, "raw": true, "environment_scope": "production", "description": null}
+]'''
+
+[[Exchange]]
+Request = "GET /api/v4/projects/7/variables?per_page=100&page=3"
+Headers = { authorization = "Bearer {{ fake.token }}" }
+Status = 200
+Response = '''
+[
+  {"variable_type": "env_var", "key": "DATABASE_URL", "value": "{{ fake.DATABASE_URL }}", "protected": false, "masked": false, "hidden": false, "raw": true, "environment_scope": "production", "description": null}
+]'''
+
+[[Exchange]]
+Request = "GET /api/v4/projects/7/variables?per_page=100&page=4"
+Headers = { authorization = "Bearer {{ fake.token }}" }
+Status = 200
+Response = '[]'
+
+[[Exchange]]
+Request = "POST /api/graphql"
+Headers = { authorization = "Bearer {{ fake.token }}" }
+Body = '{"query": "query($ids: [ID!]) { projects(ids: $ids) { nodes { inheritedCiVariables(first: 1) { __typename nodes { key } } } } }", "variables": {"ids": ["gid://gitlab/Project/7"]}}'
+Status = 200
+Response = '{"data": {"projects": {"nodes": [{"inheritedCiVariables": {"__typename": "InheritedCiVariableConnection", "nodes": []}}]}}}'
+
+[Expect]
+Values = ["DATABASE_URL", "STRIPE_KEY"]

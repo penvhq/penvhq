@@ -1,0 +1,24 @@
+Source = "assumed"  # the page documents no error for the PUT
+Set = ["API_KEY", "DATABASE_URL", "STRIPE_KEY"]
+
+[[Exchange]]
+Request = "GET /repos/acme/api/environments/production/secrets/public-key"
+Status = 200
+Response = '{"key_id": "568250167242549743", "key": "{{ fake.public_key }}"}'
+
+[[Exchange]]
+Request = "PUT /repos/acme/api/environments/production/secrets/API_KEY"
+Body = '{"encrypted_value": "{{ fake.API_KEY | sealed }}", "key_id": "568250167242549743"}'
+Status = 204
+Response = ""
+
+[[Exchange]]
+Request = "PUT /repos/acme/api/environments/production/secrets/DATABASE_URL"
+Body = '{"encrypted_value": "{{ fake.DATABASE_URL | sealed }}", "key_id": "568250167242549743"}'
+Status = 429
+Response = '{"message": "{{ fake.DATABASE_URL }}"}'
+
+[Expect]  # STRIPE_KEY is in neither list: it was not sent
+Accepted = ["API_KEY"]
+Refused = ["DATABASE_URL"]
+Outcome = "rate_limited"

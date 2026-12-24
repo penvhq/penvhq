@@ -1,0 +1,13 @@
+Source = "https://infisical.com/docs/api-reference/endpoints/secrets/update-many"
+Existing = ["DATABASE_URL"]
+Set = ["DATABASE_URL"]
+
+[[Exchange]]
+Request = "PATCH /api/v4/secrets/batch"
+Body = '{"projectId": "api", "environment": "production", "mode": "failOnNotFound", "secrets": [{"secretKey": "DATABASE_URL", "secretValue": "{{ fake.DATABASE_URL }}"}]}'
+Status = 403
+Response = '{"reqId": "req-1", "statusCode": 403, "message": "{{ fake.DATABASE_URL }}", "error": "PermissionDenied"}'
+
+[Expect]
+Refused = ["DATABASE_URL"]
+Outcome = "denied"

@@ -605,7 +605,7 @@ fn the_header_names_a_provider_before_a_colon_and_keeps_it_on_rewrite() {
         "Doppler:acme/api",
         "dop pler:acme/api",
         ":acme/api",
-        "doppler:acme",
+        "penv:acme",
         "a:b:c/d",
     ] {
         let text = format!("# @penv={bad}\n\n# @type=port\nPORT=3000\n");
@@ -618,6 +618,102 @@ fn the_header_names_a_provider_before_a_colon_and_keeps_it_on_rewrite() {
         rewritten.starts_with("# @penv=doppler:acme/web"),
         "{rewritten}"
     );
+}
+
+#[test]
+fn a_provider_may_name_one_product_after_a_dot() {
+    let read = |at: &str| parse(&format!("# @penv={at}\n\n# @type=port\nPORT=3000\n"));
+    let longest = format!("{0}.{0}", "a".repeat(32));
+    for (at, provider, org) in [
+        ("cloudflare.workers:acme/api", "cloudflare.workers", "acme"),
+        (
+            "cloudflare.pages:acme.io/api",
+            "cloudflare.pages",
+            "acme.io",
+        ),
+        ("penv:acme/api", "penv", "acme"),
+        (&format!("{longest}:acme/api"), &longest, "acme"),
+    ] {
+        let schema = read(at).unwrap();
+        assert_eq!(schema.provider.as_deref(), Some(provider), "{at}");
+        assert_eq!(schema.org.as_deref(), Some(org), "{at}");
+        assert_eq!(schema.project.as_deref(), Some("api"), "{at}");
+        assert_eq!(parse(&render(&schema)).unwrap(), schema, "{at}");
+    }
+
+    // Without a colon a dot belongs to the org, and the provider is penv.cloud.
+    for at in ["acme.io/api", "cloudflare.workers/api"] {
+        let schema = read(at).unwrap();
+        assert_eq!(schema.provider, None, "{at}");
+        assert_eq!(schema.org.as_deref(), at.split('/').next(), "{at}");
+    }
+
+    for bad in [
+        "a.b.c:acme/api",
+        ".workers:acme/api",
+        "cloudflare.:acme/api",
+        ".:acme/api",
+        "cloudflare..workers:acme/api",
+        "Cloudflare.workers:acme/api",
+        "cloudflare.Workers:acme/api",
+        "cloudflare.1st:acme/api",
+        "cloudflare.workers:",
+        "cloudflare.workers:a:b/c",
+        &format!("a.{}:acme/api", "b".repeat(33)),
+    ] {
+        assert!(read(bad).is_err(), "{bad} should be refused");
+    }
+
+    let rewritten = penv_schema::set_header(
+        "# @penv=cloudflare.workers:acme/api\n\nPORT=3000\n",
+        "acme",
+        "web",
+    );
+    assert!(
+        rewritten.starts_with("# @penv=cloudflare.workers:acme/web"),
+        "{rewritten}"
+    );
+}
+
+#[test]
+fn a_vendor_address_is_a_project_or_an_org_and_a_project_that_may_hold_slashes() {
+    for (at, org, project) in [
+        ("doppler:api", None, "api"),
+        ("vault:secret/api", Some("secret"), "api"),
+        ("aws-sm:acme/platform/api", Some("acme"), "platform/api"),
+    ] {
+        let text = format!("# @penv={at}\n\n# @type=port\nPORT=3000\n");
+        let schema = parse(&text).unwrap();
+        assert!(schema.is_cloud(), "{at}");
+        assert_eq!(schema.org.as_deref(), org, "{at}");
+        assert_eq!(schema.project.as_deref(), Some(project), "{at}");
+        assert_eq!(parse(&render(&schema)).unwrap(), schema, "{at}");
+        let (org, _) = schema.address().unwrap();
+        let moved = penv_schema::set_header(&text, &org, "web");
+        let moved = parse(&moved).unwrap();
+        assert_eq!(moved.provider, schema.provider, "{at}");
+        assert_eq!(moved.org, schema.org, "{at}");
+        assert_eq!(moved.project.as_deref(), Some("web"), "{at}");
+    }
+
+    for bad in [
+        "doppler:",
+        "doppler:/api",
+        "doppler:acme/",
+        "doppler:acme//api",
+        "doppler:../api",
+        "doppler:a..b",
+        "doppler:-api",
+        "doppler:acme/.env",
+        // penv.cloud has two parts, whether or not it is named.
+        "penv:api",
+        "penv:acme/platform/api",
+        "api",
+        "acme/platform/api",
+    ] {
+        let text = format!("# @penv={bad}\n\nPORT=3000\n");
+        assert!(parse(&text).is_err(), "{bad} should be refused");
+    }
 }
 
 #[test]

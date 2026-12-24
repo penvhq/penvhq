@@ -1,0 +1,13 @@
+# The key is there already, created after penv read or hidden from this token: Infisical refuses the create.
+Source = "https://github.com/Infisical/infisical/blob/main/backend/src/services/secret-v2-bridge/secret-v2-bridge-service.ts"
+Set = ["STRIPE_KEY"]
+
+[[Exchange]]
+Request = "POST /api/v4/secrets/batch"
+Body = '{"projectId": "api", "environment": "production", "secrets": [{"secretKey": "STRIPE_KEY", "secretValue": "{{ fake.STRIPE_KEY }}"}]}'
+Status = 400
+Response = """{"reqId": "req-1", "statusCode": 400, "message": "Secret already exists: 'STRIPE_KEY' in path '/' of environment 'production'", "error": "BadRequest"}"""
+
+[Expect]
+Refused = ["STRIPE_KEY"]
+Outcome = "invalid_response"

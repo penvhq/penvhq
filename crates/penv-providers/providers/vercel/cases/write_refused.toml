@@ -1,0 +1,14 @@
+Source = "assumed"
+Existing = ["DATABASE_URL"]
+Set = ["DATABASE_URL"]
+
+[[Exchange]]
+Request = "PATCH /v9/projects/api/env/entry_id-DATABASE_URL?slug=acme"
+Headers = { authorization = "Bearer {{ fake.token }}" }
+Body = '{"value": "{{ fake.DATABASE_URL }}"}'
+Status = 403
+Response = '{"error": {"message": "{{ fake.DATABASE_URL }}"}}'
+
+[Expect]
+Refused = ["DATABASE_URL"]
+Outcome = "denied"

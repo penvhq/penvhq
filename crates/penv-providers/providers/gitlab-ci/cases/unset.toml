@@ -1,0 +1,14 @@
+Source = "https://docs.gitlab.com/api/project_level_variables/"
+Existing = { secrets = ["OLD_TOKEN"], variables = ["LOG_LEVEL"] }
+Unset = ["OLD_TOKEN"]
+
+[Address]
+Project = "7"
+
+[[Exchange]]
+Request = "DELETE /api/v4/projects/7/variables/OLD_TOKEN?filter[environment_scope]=production"
+Status = 204
+Response = ""
+
+[Expect]
+Accepted = ["OLD_TOKEN"]

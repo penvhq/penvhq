@@ -1,0 +1,16 @@
+# A personal or CLI token gets no restricted value; a service token does. The docs show the null in the CLI, not in the API.
+Source = "assumed"
+
+[[Exchange]]
+Request = "GET /v3/configs/config/secrets?project=api&config=production&include_managed_secrets=false"
+Headers = { authorization = "Bearer {{ fake.token }}" }
+Status = 200
+Response = '''
+{"secrets": {
+  "DATABASE": {"raw": "{{ fake.DATABASE }}", "computed": "{{ fake.DATABASE }}"},
+  "SIGNING": {"raw": null, "computed": null}
+}}'''
+
+[Expect]
+Values = ["DATABASE"]
+Unset = ["SIGNING"]

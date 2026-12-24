@@ -29,13 +29,21 @@ names = [
   "GITHUB_GRAPHQL_URL", "GITHUB_WORKSPACE", "GITHUB_EVENT_PATH", "GITHUB_ACTION_PATH",
   # A new PENV_ variable the binary reads must be added here.
   "PENV_TOKEN", "PENV_ENV", "PENV_URL", "PENV_OIDC_TOKEN", "PENV_BUNDLE_KEY",
-  "PENV_LOCAL_KEY", "PENV_SENSITIVE",
+  "PENV_LOCAL_KEY", "PENV_PROGRAM_SHA256", "PENV_SENSITIVE",
 ]
 prefixes = [
   "LD_", "DYLD_", "BASH_", "MALLOC_", "PYTHON", "PERL", "GIT_", "NPM_CONFIG_", "CORECLR_",
   "LUA_PATH", "LUA_CPATH", "LUA_INIT", "R_PROFILE", "R_ENVIRON", "CARGO_", "RUSTUP_", "PIP_",
   "PIPX_", "UV_", "POETRY_", "CONDA_", "YARN_", "PNPM_", "BUNDLE_", "GEM_", "COMPOSER_",
   "NUGET_", "RUNNER_", "ACTIONS_", "INPUT_", "STATE_",
+]
+
+# Names refused as well when another vendor holds the values: each picks where a
+# command's requests go, or whose certificates and account it trusts. penv.cloud
+# may still hold them, as the hosted GitHub Action's list allows.
+[vendor]
+names = [
+  "HTTPS_PROXY", "HTTP_PROXY", "ALL_PROXY", "SSL_CERT_FILE", "SSL_CERT_DIR", "AWS_CONFIG_FILE",
 ]
 
 # Variables `penv run` inherits and never hands the command, whatever the

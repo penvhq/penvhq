@@ -1,0 +1,14 @@
+# A secret waiting to be deleted is not in the list, and is not a missing one: penv sends no write.
+Source = "https://docs.aws.amazon.com/secretsmanager/latest/apireference/API_GetSecretValue.html"
+Set = ["PASSWORD"]
+
+[[Exchange]]
+Request = "POST /"
+Headers = { x-amz-target = "secretsmanager.GetSecretValue" }
+Body = '{"SecretId": "acme/api/production"}'
+Status = 400
+Response = '{"__type": "InvalidRequestException", "Message": "fake"}'
+
+[Expect]
+Refused = ["PASSWORD"]
+Outcome = "invalid_response"

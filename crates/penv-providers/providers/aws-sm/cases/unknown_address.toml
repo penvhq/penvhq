@@ -1,0 +1,10 @@
+# A name prefix that matches nothing is an empty list, not an error.
+Source = "https://docs.aws.amazon.com/secretsmanager/latest/apireference/API_BatchGetSecretValue.html"
+
+[[Exchange]]
+Request = "POST /"
+Status = 200
+Response = '{"Errors": [], "SecretValues": []}'
+
+[Expect]
+Outcome = "not_found"

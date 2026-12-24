@@ -1,0 +1,30 @@
+Source = "https://developer.hashicorp.com/vault/api-docs/secret/kv/kv-v2"
+Existing = ["DATABASE_URL"]
+Set = ["DATABASE_URL", "STRIPE_KEY"]
+
+[Address]
+Org = "secret"
+
+[[Exchange]]
+Request = "GET /v1/secret/data/api/production"
+Headers = { x-vault-token = "{{ fake.token }}", x-vault-namespace = "{{ fake.namespace }}" }
+Status = 200
+Response = '''
+{"data": {
+  "data": {"DATABASE_URL": "{{ decoy.DATABASE_URL }}", "OTHER_TEAM": "{{ fake.OTHER_TEAM }}", "PORT": 5432, "TLS": {"mode": "strict"}},
+  "metadata": {"created_time": "2026-01-02T03:04:05Z", "deletion_time": "", "destroyed": false, "version": 7}
+}}'''
+
+[[Exchange]]  # PORT, TLS and OTHER_TEAM go back exactly as they came
+Request = "POST /v1/secret/data/api/production"
+Headers = { x-vault-token = "{{ fake.token }}", x-vault-namespace = "{{ fake.namespace }}" }
+Body = '''
+{"options": {"cas": 7}, "data": {
+  "DATABASE_URL": "{{ fake.DATABASE_URL }}", "STRIPE_KEY": "{{ fake.STRIPE_KEY }}",
+  "OTHER_TEAM": "{{ fake.OTHER_TEAM }}", "PORT": 5432, "TLS": {"mode": "strict"}
+}}'''
+Status = 200
+Response = '{"data": {"created_time": "2026-01-02T03:05:00Z", "deletion_time": "", "destroyed": false, "version": 8}}'
+
+[Expect]
+Accepted = ["DATABASE_URL", "STRIPE_KEY"]

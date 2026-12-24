@@ -1,0 +1,14 @@
+# The token may read and not write.
+Source = "https://supabase.com/docs/reference/api/v1-bulk-create-secrets"
+Set = ["STRIPE_KEY"]
+
+[[Exchange]]
+Request = "POST /v1/projects/ref/secrets"
+Headers = { authorization = "Bearer {{ fake.token }}" }
+Body = '[{"name": "STRIPE_KEY", "value": "{{ fake.STRIPE_KEY }}"}]'
+Status = 403
+Response = '{"message": "Forbidden action"}'
+
+[Expect]
+Refused = ["STRIPE_KEY"]
+Outcome = "denied"

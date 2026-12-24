@@ -1,0 +1,63 @@
+# A secret made in the last 5 minutes may be missing from a read.
+# Do not nest addresses: acme/api/prod/DB is key DB of acme/api in prod and the document of acme/api/prod in DB.
+Title = "AWS Secrets Manager"
+Url = "https://secretsmanager.{{ region }}.amazonaws.com"
+Headers = { Content-Type = "application/x-amz-json-1.1", X-Amz-Target = "secretsmanager.BatchGetSecretValue" }
+SignWith = "aws-sigv4:secretsmanager"
+ErrorCodeAt = "/__type"
+
+[Credential]
+access_key_id = "AWS_ACCESS_KEY_ID"
+secret_access_key = "AWS_SECRET_ACCESS_KEY"
+session_token = { Env = "AWS_SESSION_TOKEN", Optional = true }
+
+[Setting]
+region = "AWS_REGION"
+
+[[Read]]
+Request = "POST /"
+Body = { MaxResults = 20, Filters = [{ Key = "name", Values = ["{{ org }}/{{ project }}/{{ environment }}"] }], NextToken = "{{ next_page }}" }
+NextPage = "/NextToken"
+FailIfFound = "/Errors/*/ErrorCode"  # a 200 that failed for some secrets fails the read
+VariablesAt = "/SecretValues/*"
+NameAt = "/Name"
+ValueAt = "/SecretString"
+NameMatch = "{{ org }}/{{ project }}/{{ environment }}/{{ name }}"  # .../DATABASE_URL: one key
+JsonVariablesIn = "{{ org }}/{{ project }}/{{ environment }}"  # a JSON object of keys
+
+[[Write]]
+Request = "POST /"
+Headers = { X-Amz-Target = "secretsmanager.GetSecretValue" }
+Body = { SecretId = "{{ org }}/{{ project }}/{{ environment }}" }
+Capture = { document = "/SecretString", version = "/VersionId" }
+
+[[Write]]
+OnlyIf = "document_missing"
+Request = "POST /"
+Headers = { X-Amz-Target = "secretsmanager.CreateSecret" }
+Body = { Name = "{{ org }}/{{ project }}/{{ environment }}", SecretString = "{{ document | json }}", ClientRequestToken = "{{ request_id }}" }
+
+[[Write]]  # stored beside the current version, which readers still get
+OnlyIf = "document_exists"
+Request = "POST /"
+Headers = { X-Amz-Target = "secretsmanager.PutSecretValue" }
+Body = { SecretId = "{{ org }}/{{ project }}/{{ environment }}", SecretString = "{{ document | json }}", ClientRequestToken = "{{ request_id }}", VersionStages = ["PENV_PENDING"] }
+
+[[Write]]  # made current, only if the version penv read still is
+OnlyIf = "document_exists"
+Request = "POST /"
+Headers = { X-Amz-Target = "secretsmanager.UpdateSecretVersionStage" }
+Body = { SecretId = "{{ org }}/{{ project }}/{{ environment }}", VersionStage = "AWSCURRENT", MoveToVersionId = "{{ request_id }}", RemoveFromVersionId = "{{ version }}" }
+
+[Errors]
+AccessDeniedException = "denied"
+DecryptionFailure = "denied"
+ExpiredTokenException = "auth"
+IncompleteSignature = "auth"
+InvalidClientTokenId = "auth"
+InvalidSignatureException = "auth"
+NotAuthorized = "denied"
+RequestExpired = "auth"
+ResourceNotFoundException = "not_found"
+ThrottlingException = "rate_limited"
+UnrecognizedClientException = "auth"

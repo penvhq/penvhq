@@ -1,0 +1,10 @@
+Source = "assumed"
+Name = "pages"
+
+[[Exchange]]
+Request = "GET /client/v4/accounts/acme/pages/projects/api"
+Status = 401
+Response = '{"success": false, "errors": [{"code": 10000, "message": "Authentication error"}], "messages": [], "result": null}'
+
+[Expect]
+Outcome = "auth"

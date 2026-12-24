@@ -11,6 +11,7 @@ use crate::output::{Output, Report};
 
 /// Revoke the stored credential and forget it. Both halves are idempotent.
 pub fn run(out: &Output, _cwd: &Path, env: &Env) -> Result<Report, CliError> {
+    crate::providers::penv_only(env, "penv logout")?;
     let detection = detect_here(env, std::io::stdout().is_terminal());
     let cloud = Cloud::open(env, &detection)?;
 

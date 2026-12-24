@@ -1,0 +1,21 @@
+Source = "https://docs.aws.amazon.com/secretsmanager/latest/apireference/CommonErrors.html"
+Existing = ["PASSWORD"]
+Set = ["PASSWORD"]
+
+[[Exchange]]
+Request = "POST /"
+Headers = { x-amz-target = "secretsmanager.GetSecretValue" }
+Body = '{"SecretId": "acme/api/production"}'
+Status = 200
+Response = '{"SecretString": "{\"PASSWORD\": \"{{ decoy.PASSWORD | json }}\"}", "VersionId": "version-1"}'
+
+[[Exchange]]
+Request = "POST /"
+Headers = { x-amz-target = "secretsmanager.PutSecretValue" }
+Body = '{"SecretId": "acme/api/production", "SecretString": "{\"PASSWORD\":\"{{ fake.PASSWORD | json }}\"}", "ClientRequestToken": "{{ fake.request_id }}", "VersionStages": ["PENV_PENDING"]}'
+Status = 400
+Response = '{"__type": "AccessDeniedException", "Message": "{{ fake.PASSWORD }}"}'
+
+[Expect]
+Refused = ["PASSWORD"]
+Outcome = "denied"

@@ -6,7 +6,7 @@
       "scope": "header",
       "form": "@penv=org/project",
       "insert": "penv=${1:org}/${2:project}",
-      "doc": "Links this schema to a cloud project, so `penv run` reads its values from there: `@penv=acme/api`. `@penv=<provider>:org/project` reads from another provider ([docs/PROVIDERS.md](https://github.com/penvhq/penvhq/blob/main/docs/PROVIDERS.md)). Without it, penv runs locally from the `.env` files beside the schema."
+      "doc": "Links this schema to a cloud project, so `penv run` reads its values from there: `@penv=acme/api`. `@penv=doppler:api` or `@penv=vault:secret/api` uses another provider; `penv provider ls` lists them ([docs/PROVIDERS.md](https://github.com/penvhq/penvhq/blob/main/docs/PROVIDERS.md)). Without it, penv runs locally from the `.env` files beside the schema."
     },
     {
       "name": "schema",
@@ -146,7 +146,7 @@
       "doc": "`penv check` reminds you to rotate the value once it is older than this: `@rotate=90d`. Units, largest first and each once: `y`, `m` (months), `w`, `d`, `h`, `min`, `s`, as in `1y6m`, `12h` or `30min`."
     },
     { "name": "generateTypes", "origin": "varlock", "scope": "header", "form": "@generateTypes(...)", "insert": "", "complete": false, "doc": "varlock's. penv ignores it, with a warning; `penv gen` writes typed files." },
-    { "name": "plugin", "origin": "varlock", "scope": "header", "form": "@plugin(...)", "insert": "", "complete": false, "doc": "varlock's. penv ignores it, with a warning, and loads no plugins; providers are compiled in." },
+    { "name": "plugin", "origin": "varlock", "scope": "header", "form": "@plugin(...)", "insert": "", "complete": false, "doc": "varlock's. penv ignores it, with a warning, and loads no plugins; `penv provider ls` lists the providers it has." },
     { "name": "redactLogs", "origin": "varlock", "scope": "header", "form": "@redactLogs", "insert": "", "complete": false, "doc": "varlock's. penv ignores it, with a warning; `penv run` masks sensitive values." },
     { "name": "preventLeaks", "origin": "varlock", "scope": "header", "form": "@preventLeaks", "insert": "", "complete": false, "doc": "varlock's. penv ignores it, with a warning." },
     { "name": "envFlag", "origin": "varlock", "scope": "header", "form": "@envFlag=KEY", "insert": "", "complete": false, "doc": "varlock's older name for `@currentEnv`. penv ignores it, with a warning; write `@currentEnv=$APP_ENV`." },

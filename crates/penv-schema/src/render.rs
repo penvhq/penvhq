@@ -6,13 +6,14 @@ use crate::ir::{Key, RequiredDefault, Schema, quote};
 pub fn render(schema: &Schema) -> String {
     let mut out = String::new();
     let mut header = String::from("#");
-    if let (Some(org), Some(project)) = (&schema.org, &schema.project) {
+    if let Some(project) = &schema.project {
         let provider = schema
             .provider
             .as_ref()
             .map(|p| format!("{p}:"))
             .unwrap_or_default();
-        let _ = write!(header, " @penv={provider}{org}/{project}");
+        let address = address(schema.org.as_deref().unwrap_or_default(), project);
+        let _ = write!(header, " @penv={provider}{address}");
     }
     // The version lives in `.penv/config.toml`; a file says it only when it is
     // not the one penv writes, because varlock rejects `@schema`.
@@ -157,6 +158,15 @@ fn default_text(v: &str, computed: bool) -> String {
     quote(v)
 }
 
+/// `org/project`, or `project` alone for a vendor whose address has no org.
+fn address(org: &str, project: &str) -> String {
+    if org.is_empty() {
+        project.to_string()
+    } else {
+        format!("{org}/{project}")
+    }
+}
+
 /// Point the file at `org/project` and change nothing else in it: comments,
 /// varlock-only decorators and key blocks stay as written. Only the first
 /// comment block, the header, is looked at, so a key's comment that mentions
@@ -181,7 +191,8 @@ pub fn set_header(source: &str, org: &str, project: &str) -> String {
         Some(rest) => ("\u{feff}", rest),
         None => ("", source),
     };
-    let mut token = format!("@penv={org}/{project}");
+    let address = address(org, project);
+    let mut token = format!("@penv={address}");
     let mut lines: Vec<String> = source.split('\n').map(str::to_string).collect();
     let block: Vec<usize> = lines
         .iter()
@@ -204,7 +215,7 @@ pub fn set_header(source: &str, org: &str, project: &str) -> String {
                 .map_or(line.len(), |e| at + e);
             // The provider the header names stays; only the address changes.
             if let Some((provider, _)) = line[at + "@penv=".len()..end].split_once(':') {
-                token = format!("@penv={provider}:{org}/{project}");
+                token = format!("@penv={provider}:{address}");
             }
             line.replace_range(at..end, &token);
             return format!("{bom}{}", lines.join("\n"));

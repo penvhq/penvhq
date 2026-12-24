@@ -1,0 +1,22 @@
+# envVars is left out when the key may not read values.
+Source = "https://api-docs.render.com/reference/retrieve-env-group"
+
+[[Exchange]]
+Request = "GET /v1/env-groups?name=api-production&limit=100"
+Headers = { authorization = "Bearer {{ fake.token }}" }
+Status = 200
+Response = '[{"envGroup": {"id": "evg-1", "name": "api-production", "ownerId": "tea-fake", "serviceLinks": []}, "cursor": "c1"}]'
+
+[[Exchange]]
+Request = "GET /v1/env-groups?name=api-production&limit=100&cursor=c1"
+Headers = { authorization = "Bearer {{ fake.token }}" }
+Status = 200
+Response = '[]'
+
+[[Exchange]]
+Request = "GET /v1/env-groups/evg-1"
+Status = 200
+Response = '{"id": "evg-1", "name": "api-production", "ownerId": "tea-fake"}'
+
+[Expect]
+Outcome = "invalid_response"

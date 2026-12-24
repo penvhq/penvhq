@@ -1,0 +1,58 @@
+# One GitHub environment holds two stores: secrets and variables.
+# org/project = owner/repository
+# Not seen: repository and organization secrets, which also reach jobs.
+Title = "GitHub Actions"
+Url = "https://api.github.com"
+Headers = { Authorization = "Bearer {{ token }}", Accept = "application/vnd.github+json", X-GitHub-Api-Version = "2022-11-28" }
+
+[Credential]
+token = "GITHUB_TOKEN"
+
+# ---------- secrets ----------
+
+[[Store]]
+Type = "secrets"
+
+[[Store.Read]]  # GitHub lists the names and never gives a value back
+Request = "GET /repos/{{ org }}/{{ project }}/environments/{{ environment }}/secrets?per_page=100&page={{ next_page }}"
+VariablesAt = "/secrets/*"
+NameAt = "/name"
+ValueAt = "withheld"
+NextPage = "numbered"
+
+[[Store.Write]]  # no {{ name }} in it, so it runs once
+Request = "GET /repos/{{ org }}/{{ project }}/environments/{{ environment }}/secrets/public-key"
+Capture = { public_key = "/key", key_id = "/key_id" }
+
+[[Store.Write]]
+Request = "PUT /repos/{{ org }}/{{ project }}/environments/{{ environment }}/secrets/{{ name }}"
+Body = { encrypted_value = "{{ value }}", key_id = "{{ key_id }}" }
+EncryptWith = "sealed-box"  # to {{ public_key }}
+
+[[Store.Unset]]
+Request = "DELETE /repos/{{ org }}/{{ project }}/environments/{{ environment }}/secrets/{{ name }}"
+
+# ---------- variables ----------
+
+[[Store]]
+Type = "variables"  # only keys marked @sensitive=false
+
+[[Store.Read]]
+Request = "GET /repos/{{ org }}/{{ project }}/environments/{{ environment }}/variables?per_page=30&page={{ next_page }}"  # 30 is GitHub's most
+VariablesAt = "/variables/*"
+NameAt = "/name"
+ValueAt = "/value"
+NextPage = "numbered"
+
+[[Store.Write]]
+OnlyIf = "variable_missing"
+Request = "POST /repos/{{ org }}/{{ project }}/environments/{{ environment }}/variables"
+Body = { name = "{{ name }}", value = "{{ value }}" }
+
+[[Store.Write]]
+OnlyIf = "variable_exists"
+Request = "PATCH /repos/{{ org }}/{{ project }}/environments/{{ environment }}/variables/{{ name }}"
+Body = { value = "{{ value }}" }
+
+[[Store.Unset]]
+Request = "DELETE /repos/{{ org }}/{{ project }}/environments/{{ environment }}/variables/{{ name }}"

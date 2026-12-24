@@ -1,0 +1,93 @@
+# https://docs.gitlab.com/api/project_level_variables/
+# project = numeric id, environment = the environment's name. Refused: a project that inherits group variables.
+# Not seen: instance variables of a self-managed GitLab.
+# New entries are masked, not protected.
+Title = "GitLab CI/CD variables"
+Url = "{{ domain }}"
+Headers = { Authorization = "Bearer {{ token }}" }
+
+[Credential]
+token = "GITLAB_TOKEN"  # scope api; read_api to read only
+
+[Setting]
+domain = { Env = "GITLAB_URL", Default = "https://gitlab.com" }
+
+# ---------- masked variables
+[[Store]]
+Type = "secrets"
+
+[[Store.Read]]
+Request = "GET /api/v4/projects/{{ project }}/variables?per_page=100&page={{ next_page }}"
+VariablesAt = "/*"
+NameAt = "/key"
+ValueAt = "/value"
+NextPage = "numbered"
+KeepIf = [
+  { "/environment_scope" = "{{ environment }}", "/masked" = true },
+  { "/environment_scope" = "*", "/masked" = true },
+]
+ValueWithheldIf = [
+  { "/raw" = false },  # GitLab expands $ in it
+  { "/variable_type" = "file" },  # jobs get a path
+  { "/hidden" = true },  # the value is null
+]
+
+[[Store.Read]]  # group variables reach jobs and are not in the list above. Without the right to see them the Capture fails
+Request = "POST /api/graphql"
+Body = { query = "query($ids: [ID!]) { projects(ids: $ids) { nodes { inheritedCiVariables(first: 1) { __typename nodes { key } } } } }", variables = { ids = ["gid://gitlab/Project/{{ project }}"] } }
+Capture = { inherited = "/data/projects/nodes/*/inheritedCiVariables/__typename" }
+FailIfFound = ["/errors/*", "/data/projects/nodes/0/inheritedCiVariables/nodes/*"]
+NextPage = "none"
+
+[[Store.Write]]  # this environment's own entry; the "*" one stays for the others
+OnlyIf = "variable_missing"
+Request = "POST /api/v4/projects/{{ project }}/variables"
+Body = { key = "{{ name }}", value = "{{ value }}", environment_scope = "{{ environment }}", masked = true, raw = true }
+
+[[Store.Write]]
+OnlyIf = "variable_exists"
+Request = "PUT /api/v4/projects/{{ project }}/variables/{{ name }}?filter[environment_scope]={{ environment }}"
+Body = { value = "{{ value }}", masked = true, raw = true }
+
+[[Store.Unset]]
+Request = "DELETE /api/v4/projects/{{ project }}/variables/{{ name }}?filter[environment_scope]={{ environment }}"
+
+# ---------- the others
+[[Store]]
+Type = "variables"
+
+[[Store.Read]]
+Request = "GET /api/v4/projects/{{ project }}/variables?per_page=100&page={{ next_page }}"
+VariablesAt = "/*"
+NameAt = "/key"
+ValueAt = "/value"
+NextPage = "numbered"
+KeepIf = [
+  { "/environment_scope" = "{{ environment }}", "/masked" = false },
+  { "/environment_scope" = "*", "/masked" = false },
+]
+ValueWithheldIf = [
+  { "/raw" = false },  # GitLab expands $ in it
+  { "/variable_type" = "file" },  # jobs get a path
+  { "/hidden" = true },  # the value is null
+]
+
+[[Store.Read]]  # group variables reach jobs and are not in the list above. Without the right to see them the Capture fails
+Request = "POST /api/graphql"
+Body = { query = "query($ids: [ID!]) { projects(ids: $ids) { nodes { inheritedCiVariables(first: 1) { __typename nodes { key } } } } }", variables = { ids = ["gid://gitlab/Project/{{ project }}"] } }
+Capture = { inherited = "/data/projects/nodes/*/inheritedCiVariables/__typename" }
+FailIfFound = ["/errors/*", "/data/projects/nodes/0/inheritedCiVariables/nodes/*"]
+NextPage = "none"
+
+[[Store.Write]]  # this environment's own entry; the "*" one stays for the others
+OnlyIf = "variable_missing"
+Request = "POST /api/v4/projects/{{ project }}/variables"
+Body = { key = "{{ name }}", value = "{{ value }}", environment_scope = "{{ environment }}", masked = false, raw = true }
+
+[[Store.Write]]
+OnlyIf = "variable_exists"
+Request = "PUT /api/v4/projects/{{ project }}/variables/{{ name }}?filter[environment_scope]={{ environment }}"
+Body = { value = "{{ value }}", masked = false, raw = true }
+
+[[Store.Unset]]
+Request = "DELETE /api/v4/projects/{{ project }}/variables/{{ name }}?filter[environment_scope]={{ environment }}"

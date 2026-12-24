@@ -12,7 +12,7 @@ function __fish_penv_path --description 'the penv command path typed so far'
         else if test "$token" = '--'
             break
         else if string match -q -- '-*' $token
-            if contains -- $token --format --provider --guards --output --env --org --value --out --approval
+            if contains -- $token --format --provider --guards --output --env --org --to --value --out --approval --program
                 set skip 1
             end
         else
@@ -54,6 +54,7 @@ complete -c penv -n '__fish_penv_at ""' -a 'project' -d 'Your projects: ls, new,
 complete -c penv -n '__fish_penv_at ""' -a 'env' -d 'A project'\''s environments: ls, new, rename, copy, rm'
 complete -c penv -n '__fish_penv_at ""' -a 'machine' -d 'Identities for servers and CI'
 complete -c penv -n '__fish_penv_at ""' -a 'app' -d 'Apps you have connected to your environments'
+complete -c penv -n '__fish_penv_at ""' -a 'provider' -d 'The secrets providers penv reads from: ls, show, new, test, add, rm'
 complete -c penv -n '__fish_penv_at ""' -a 'upgrade' -d 'Replace penv with the latest release'
 complete -c penv -n '__fish_penv_at ""' -a 'completions' -d 'Print the shell completion script'
 complete -c penv -n '__fish_penv_at ""' -a 'hook' -d 'Run as a harness hook; a payload it cannot read is refused'
@@ -76,10 +77,16 @@ complete -c penv -n '__fish_penv_at "run"' -l sealed -d 'Give keys with @hosts t
 complete -c penv -n '__fish_penv_at "push"' -l env -r -d 'The environment to write to'
 complete -c penv -n '__fish_penv_at "push"' -l org -r -d 'The organisation that owns a project penv is about to create'
 complete -c penv -n '__fish_penv_at "push"' -l prune -d 'Delete cloud keys the schema no longer lists'
+complete -c penv -n '__fish_penv_at "push"' -l to -r -d 'The vendor'\''s own address to push to, where nobody can answer: <provider>:<address>/<environment>. That push deletes nothing'
+complete -c penv -n '__fish_penv_at "push"' -l dry-run -d 'Show what would change at the vendor, and send nothing'
 complete -c penv -n '__fish_penv_at "pull"' -l env -r -d 'The environment to read'
 complete -c penv -n '__fish_penv_at "set"' -l env -r -d 'The environment to write to'
 complete -c penv -n '__fish_penv_at "set"' -l value -r -d 'Refused: a value passed here lands in the shell history'
+complete -c penv -n '__fish_penv_at "set"' -l to -r -d 'The vendor'\''s own address to write to, where nobody can answer: <provider>:<address>/<environment>'
+complete -c penv -n '__fish_penv_at "set"' -l dry-run -d 'Show what would change at the vendor, and send nothing'
 complete -c penv -n '__fish_penv_at "unset"' -l env -r -d 'The environment to write to'
+complete -c penv -n '__fish_penv_at "unset"' -l to -r -d 'The vendor'\''s own address to write to, where nobody can answer: <provider>:<address>/<environment>'
+complete -c penv -n '__fish_penv_at "unset"' -l dry-run -d 'Show what would change at the vendor, and send nothing'
 complete -c penv -n '__fish_penv_at "ls"' -l env -r -d 'The environment to read'
 complete -c penv -n '__fish_penv_at "bundle"' -l env -r -d 'The environment to bundle'
 complete -c penv -n '__fish_penv_at "why"' -l env -r -d 'The environment to read'
@@ -112,5 +119,12 @@ complete -c penv -n '__fish_penv_at "env"' -a 'rm' -d 'Delete an environment and
 complete -c penv -n '__fish_penv_at "machine"' -a 'enroll' -d 'Give this server its own identity, from a one-time secret made in the console'
 complete -c penv -n '__fish_penv_at "app"' -a 'ls' -d 'List the apps connected to your environments'
 complete -c penv -n '__fish_penv_at "app"' -a 'revoke' -d 'Cut an app off from the keys it was given'
+complete -c penv -n '__fish_penv_at "provider"' -a 'ls' -d 'List the providers penv ships and the ones you added'
+complete -c penv -n '__fish_penv_at "provider"' -a 'show' -d 'Show a provider'\''s @penv= line and the variables it needs, never a value'
+complete -c penv -n '__fish_penv_at "provider"' -a 'new' -d 'Write the folder of a new provider for you to fill in'
+complete -c penv -n '__fish_penv_at "provider"' -a 'test' -d 'Replay a provider'\''s recorded cases; nothing is sent'
+complete -c penv -n '__fish_penv_at "provider"' -a 'add' -d 'Allow the program a provider is read with, or add your own provider'\''s folder'
+complete -c penv -n '__fish_penv_at "provider"' -a 'rm' -d 'Take back what add allowed or added'
+complete -c penv -n '__fish_penv_at "provider add"' -l program -r -d 'Accept only the program with this sha256'
 complete -c penv -n '__fish_penv_at "upgrade"' -l check -d 'Only report what that release is'
 complete -c penv -n '__fish_penv_at "completions"' -a 'bash zsh fish powershell elvish'

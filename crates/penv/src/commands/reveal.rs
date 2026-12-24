@@ -9,10 +9,11 @@ use penv_cloud::error::CloudError;
 use serde_json::json;
 
 use crate::agent::detect_here;
-use crate::commands::cloud::{Cloud, address, environment, refuse};
+use crate::commands::cloud::{Cloud, Opened, address, environment, refuse};
 use crate::env::Env;
 use crate::error::{CliError, Exit};
 use crate::output::{Output, Report};
+use crate::vendor::Vendor;
 
 /// Print one value. A person reads it straight; an agent session gets an
 /// approval id instead, and prints the value only once a person has approved it.
@@ -30,7 +31,14 @@ pub fn run(
 
     let (schema_path, schema) = super::load_schema(cwd)?;
     let at = address(&schema, &environment(env_flag, env, &schema, &schema_path))?;
-    let cloud = Cloud::open(env, &detection)?;
+    let cloud = match Opened::open(env, &detection)? {
+        Opened::Cloud(cloud) => cloud,
+        // Nobody can approve there, so an agent gets no value out of it.
+        Opened::Vendor(vendor) if approval.is_some() || !policy.reveal_allowed => {
+            return Err(vendor.unsupported("a reveal that a person approves"));
+        }
+        Opened::Vendor(vendor) => return from_vendor(&vendor, &at, name),
+    };
     cloud.require(Capability::Read)?;
     if approval.is_some() || !policy.reveal_allowed {
         cloud.require(Capability::Approve)?;
@@ -74,6 +82,29 @@ fn read(cloud: &Cloud, bearer: &Bearer, at: &Address, name: &str) -> Result<Repo
         .with_exit(Exit::Validation)
     })?;
 
+    Ok(Report::new(json!({ "key": name, "value": value }), value))
+}
+
+fn from_vendor(vendor: &Vendor, at: &Address, name: &str) -> Result<Report, CliError> {
+    let title = vendor.title();
+    let held = vendor.read(at)?;
+    let found = held.keys.into_iter().find(|key| key.name == name);
+    if found.as_ref().is_some_and(|key| key.redacted) {
+        return Err(CliError::new(
+            "redacted",
+            format!("{title} has {name} in {at}, and does not give penv the value."),
+            format!("Read it in {title} itself, if {title} shows it at all."),
+        )
+        .with_exit(Exit::EnvironmentRefused));
+    }
+    let value = found.and_then(|key| key.value).ok_or_else(|| {
+        CliError::new(
+            "no_value",
+            format!("{name} has no value in {at}."),
+            format!("Run penv ls to see the keys, or set {name} in {title}."),
+        )
+        .with_exit(Exit::Validation)
+    })?;
     Ok(Report::new(json!({ "key": name, "value": value }), value))
 }
 

@@ -1,0 +1,20 @@
+Source = "https://developer.hashicorp.com/nomad/api-docs/variables/variables"
+Set = ["DATABASE_URL"]
+
+[Address]
+Org = "prod"
+
+[[Exchange]]
+Request = "GET /v1/var/api/production?namespace=prod"
+Status = 404
+Response = 'variable not found'
+
+# cas=0 creates it only if it is not there
+[[Exchange]]
+Request = "PUT /v1/var/api/production?namespace=prod&cas=0"
+Body = '{"Items": {"DATABASE_URL": "{{ fake.DATABASE_URL }}"}}'
+Status = 200
+Response = '{"Path": "api/production", "ModifyIndex": 1457, "Items": {"DATABASE_URL": "{{ fake.DATABASE_URL }}"}}'
+
+[Expect]
+Accepted = ["DATABASE_URL"]

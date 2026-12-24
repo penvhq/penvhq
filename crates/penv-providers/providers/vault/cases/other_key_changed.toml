@@ -1,0 +1,31 @@
+Source = "https://developer.hashicorp.com/vault/api-docs/secret/kv/kv-v2"
+Existing = ["DATABASE_URL"]
+Set = ["DATABASE_URL"]
+
+[Address]
+Org = "secret"
+
+[[Exchange]]
+Request = "GET /v1/secret/data/api/production"
+Status = 200
+Response = '{"data": {"data": {"DATABASE_URL": "{{ decoy.DATABASE_URL }}"}, "metadata": {"version": 7}}}'
+
+[[Exchange]]
+Request = "POST /v1/secret/data/api/production"
+Body = '{"options": {"cas": 7}, "data": {"DATABASE_URL": "{{ fake.DATABASE_URL }}"}}'
+Status = 400
+Response = '{"errors": ["check-and-set parameter did not match the current version"]}'
+
+[[Exchange]]  # only another key moved, so penv writes on top of it, once
+Request = "GET /v1/secret/data/api/production"
+Status = 200
+Response = '{"data": {"data": {"DATABASE_URL": "{{ decoy.DATABASE_URL }}", "OTHER_TEAM": "{{ fake.OTHER_TEAM }}"}, "metadata": {"version": 8}}}'
+
+[[Exchange]]
+Request = "POST /v1/secret/data/api/production"
+Body = '{"options": {"cas": 8}, "data": {"DATABASE_URL": "{{ fake.DATABASE_URL }}", "OTHER_TEAM": "{{ fake.OTHER_TEAM }}"}}'
+Status = 200
+Response = '{"data": {"version": 9}}'
+
+[Expect]
+Accepted = ["DATABASE_URL"]

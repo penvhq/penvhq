@@ -1,0 +1,22 @@
+# A files entry is a variable esc sets to a file's path: it would be missing, so nothing is read.
+Source = "https://github.com/pulumi/esc/blob/main/environment.go"
+
+[Address]
+Org = "acme"
+
+[[Exchange]]
+Request = "POST /api/esc/environments/acme/api/production/open"
+Status = 200
+Response = '{"id": "item-1"}'
+
+[[Exchange]]
+Request = "GET /api/esc/environments/acme/api/production/open/item-1"
+Status = 200
+Response = '''
+{"properties": {
+  "environmentVariables": {"value": {"LOG_LEVEL": {"value": "{{ decoy.LOG_LEVEL }}"}}},
+  "files": {"value": {"GOOGLE_CREDENTIALS": {"value": "{{ decoy.GOOGLE_CREDENTIALS }}", "secret": true}}}
+}}'''
+
+[Expect]
+Outcome = "invalid_response"

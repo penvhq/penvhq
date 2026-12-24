@@ -1,0 +1,27 @@
+# Nomad keeps no variable without items: the last key stays, and penv says so.
+Source = "https://github.com/hashicorp/nomad/blob/main/command/agent/variable_endpoint.go"
+Existing = ["OLD_TOKEN"]
+Unset = ["OLD_TOKEN"]
+
+[Address]
+Org = "prod"
+
+[[Exchange]]
+Request = "GET /v1/var/api/production?namespace=prod"
+Status = 200
+Response = '{"Namespace": "prod", "Path": "api/production", "ModifyIndex": 1457, "Items": {"OLD_TOKEN": "{{ decoy.OLD_TOKEN }}"}}'
+
+[[Exchange]]
+Request = "PUT /v1/var/api/production?namespace=prod&cas=1457"
+Body = '{"Items": {}}'
+Status = 400
+Response = 'variable missing required Items object'
+
+[[Exchange]]
+Request = "GET /v1/var/api/production?namespace=prod"
+Status = 200
+Response = '{"Namespace": "prod", "Path": "api/production", "ModifyIndex": 1457, "Items": {"OLD_TOKEN": "{{ decoy.OLD_TOKEN }}"}}'
+
+[Expect]
+Refused = ["OLD_TOKEN"]
+Outcome = "invalid_response"

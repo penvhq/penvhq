@@ -1,0 +1,19 @@
+Source = "https://www.1password.dev/cli/item-template-json"
+
+[[Exchange]]
+Run = ["op", "item", "get", "api/production", "--vault", "acme", "--format", "json", "--reveal", "--cache=false"]
+Env = { OP_SERVICE_ACCOUNT_TOKEN = "{{ fake.token }}" }
+Exit = 0
+Response = '''
+{"id": "item-1", "title": "api/production", "version": 1, "vault": {"id": "vault-1", "name": "acme"}, "category": "SECURE_NOTE",
+"sections": [{"id": "s1", "label": "more"}],
+"fields": [
+  {"id": "notesPlain", "type": "STRING", "purpose": "NOTES", "label": "notesPlain"},
+  {"id": "f1", "type": "CONCEALED", "label": "DATABASE_URL", "value": "{{ fake.DATABASE_URL }}"},
+  {"id": "f2", "section": {"id": "s1", "label": "more"}, "type": "CONCEALED", "label": "Recovery Key", "value": "{{ decoy.RECOVERY }}"}
+]}'''
+
+[Expect]
+Values = ["DATABASE_URL"]
+Unset = ["notesPlain"]  # op lists the note of every item, empty or not
+Skipped = ["Recovery Key"]

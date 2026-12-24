@@ -1,0 +1,26 @@
+# https://api-docs.render.com/openapi/render-public-api-1.json
+# an environment group, named project-environment; a service's own variables are not read
+Title = "Render"
+Url = "https://api.render.com"
+Headers = { Authorization = "Bearer {{ token }}" }
+
+[Credential]
+token = "RENDER_API_KEY"
+
+# https://api-docs.render.com/reference/pagination
+[[Read]]  # page 1 alone: the next step proves there is no more
+Request = "GET /v1/env-groups?name={{ project }}-{{ environment }}&limit=100"
+Capture = { group_id = "/*/envGroup/id", cursor = "/*/cursor" }
+KeepIf = { "/envGroup/name" = "{{ project }}-{{ environment }}" }  # Render does not say its filter needs the whole name
+NextPage = "none"
+
+[[Read]]  # Render does not say names are unique: anything listed after this one fails the read
+Request = "GET /v1/env-groups?name={{ project }}-{{ environment }}&limit=100&cursor={{ cursor }}"
+FailIfFound = "/*"
+
+[[Read]]  # envVars is left out, and the read fails, when the key may not see values
+Request = "GET /v1/env-groups/{{ group_id }}"
+VariablesAt = "/envVars/*"
+NameAt = "/key"
+ValueAt = "/value"
+NextPage = "none"

@@ -1,0 +1,23 @@
+Title = "HashiCorp Vault"
+Url = "{{ addr }}"
+Headers = { X-Vault-Token = "{{ token }}", X-Vault-Namespace = "{{ namespace }}" }
+
+[Credential]
+token = "VAULT_TOKEN"
+
+[Setting]
+addr = "VAULT_ADDR"
+namespace = { Env = "VAULT_NAMESPACE", Optional = true }
+
+[[Read]]  # org = KV v2 mount
+Request = "GET /v1/{{ org }}/data/{{ project }}/{{ environment }}"
+VariablesAt = "/data/data/*"
+NextPage = "none"
+
+[[Write]]  # the whole document, as it is now
+Request = "GET /v1/{{ org }}/data/{{ project }}/{{ environment }}"
+Capture = { document = "/data/data", version = "/data/metadata/version" }
+
+[[Write]]  # and back with the changes, only if nobody wrote in between
+Request = "POST /v1/{{ org }}/data/{{ project }}/{{ environment }}"
+Body = { options = { cas = "{{ version }}" }, data = "{{ document }}" }

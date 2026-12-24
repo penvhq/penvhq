@@ -1,0 +1,13 @@
+Source = "https://docs.fly.io/api/machines/openapi.json"
+Existing = ["DATABASE_URL"]
+Set = ["DATABASE_URL"]
+
+[[Exchange]]
+Request = "POST /v1/apps/api-production/secrets"
+Body = '{"values": {"DATABASE_URL": "{{ fake.DATABASE_URL }}"}}'
+Status = 400
+Response = '{"error": "{{ fake.DATABASE_URL }}"}'
+
+[Expect]
+Refused = ["DATABASE_URL"]
+Outcome = "invalid_response"

@@ -1,0 +1,30 @@
+# The same, over a key that preview has too.
+Source = "https://vercel.com/docs/environment-variables"
+
+[Address]
+Environment = "preview"
+
+[[Exchange]]
+Request = "GET /v9/projects/api?slug=acme"
+Headers = { authorization = "Bearer {{ fake.token }}" }
+Status = 200
+Response = '{"id": "prj_1", "name": "api", "accountId": "team_1"}'
+
+[[Exchange]]
+Request = "GET /v1/env?projectId=prj_1&slug=acme"
+Headers = { authorization = "Bearer {{ fake.token }}" }
+Status = 200
+Response = '{"data": [], "pagination": {"count": 0, "next": null, "prev": null}}'
+
+[[Exchange]]
+Request = "GET /v10/projects/api/env?slug=acme"
+Headers = { authorization = "Bearer {{ fake.token }}" }
+Status = 200
+Response = '''
+{"envs": [
+  {"id": "env_b", "key": "DATABASE_URL", "type": "encrypted", "value": "{{ decoy.CIPHER }}", "target": ["preview"], "decrypted": false, "customEnvironmentIds": []},
+  {"id": "env_e", "key": "DATABASE_URL", "type": "encrypted", "value": "{{ decoy.CIPHER }}", "target": ["preview"], "decrypted": false, "customEnvironmentIds": [], "gitBranch": "feature-1"}
+], "pagination": {"count": 2, "next": null, "prev": null}, "hiddenProductionEnvCount": 0}'''
+
+[Expect]
+Outcome = "invalid_response"

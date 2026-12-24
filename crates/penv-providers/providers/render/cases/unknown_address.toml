@@ -1,0 +1,9 @@
+Source = "https://api-docs.render.com/reference/list-env-groups"
+
+[[Exchange]]
+Request = "GET /v1/env-groups?name=api-production&limit=100"
+Status = 200
+Response = '[]'
+
+[Expect]
+Outcome = "not_found"

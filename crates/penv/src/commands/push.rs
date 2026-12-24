@@ -16,18 +16,24 @@ use crate::error::{CliError, Exit};
 use crate::files::{SCHEMA_FILE, read_file, show, write_file};
 use crate::output::{Output, Report};
 use crate::source;
+use crate::vendor::write::{Flags, chosen};
 
 /// Move the local values to the cloud and take the file away. A schema with no
 /// header gets a project first.
+#[allow(clippy::too_many_arguments)]
 pub fn run(
     out: &Output,
     cwd: &Path,
     env_flag: Option<&str>,
     org_flag: Option<&str>,
     prune: bool,
+    flags: Flags,
     env: &Env,
     agent_flag: bool,
 ) -> Result<Report, CliError> {
+    if let Some(vendor) = chosen(env, "penv push", flags)? {
+        return super::push_vendor::run(out, cwd, &vendor, env_flag, org_flag, prune, flags, env);
+    }
     let (schema_path, mut schema) = super::load_schema(cwd)?;
     let dir = schema_path.parent().unwrap_or(cwd).to_path_buf();
     let detection = detect_here(env, std::io::stdout().is_terminal());

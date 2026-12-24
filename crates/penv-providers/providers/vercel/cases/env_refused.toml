@@ -1,0 +1,17 @@
+# The token may see the project and not the variables of the team.
+Source = "assumed"
+
+[[Exchange]]
+Request = "GET /v9/projects/api?slug=acme"
+Headers = { authorization = "Bearer {{ fake.token }}" }
+Status = 200
+Response = '{"id": "prj_1", "name": "api", "accountId": "team_1"}'
+
+[[Exchange]]
+Request = "GET /v1/env?projectId=prj_1&slug=acme"
+Headers = { authorization = "Bearer {{ fake.token }}" }
+Status = 403
+Response = '{"error": {"code": "forbidden", "message": "Not authorized"}}'
+
+[Expect]
+Outcome = "denied"

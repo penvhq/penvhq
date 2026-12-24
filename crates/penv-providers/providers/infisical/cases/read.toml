@@ -1,0 +1,23 @@
+Source = "https://infisical.com/docs/api-reference/endpoints/secrets/list"
+
+[[Exchange]]
+Request = "GET /api/v4/secrets?projectId=api&environment=production"
+Headers = { authorization = "Bearer {{ fake.token }}" }
+Status = 200
+Response = '''
+{"secrets": [
+  {"id": "1", "_id": "1", "workspace": "api", "environment": "production", "version": 1, "type": "shared",
+   "secretKey": "DATABASE_URL", "secretValue": "{{ fake.DATABASE_URL }}", "secretComment": "{{ decoy.DATABASE_URL }}",
+   "secretValueHidden": false, "createdAt": "2026-01-01T00:00:00.000Z", "updatedAt": "2026-01-01T00:00:00.000Z"},
+  {"id": "2", "_id": "2", "workspace": "api", "environment": "production", "version": 3, "type": "shared",
+   "secretKey": "API_KEY", "secretValue": "{{ fake.API_KEY }}", "secretComment": "",
+   "secretValueHidden": false, "createdAt": "2026-01-01T00:00:00.000Z", "updatedAt": "2026-01-01T00:00:00.000Z"},
+  {"id": "3", "_id": "3", "workspace": "api", "environment": "production", "version": 1, "type": "shared",
+   "secretKey": "SIGNING_KEY", "secretValue": "{{ decoy.SIGNING_KEY }}", "secretComment": "",
+   "secretValueHidden": true, "createdAt": "2026-01-01T00:00:00.000Z", "updatedAt": "2026-01-01T00:00:00.000Z"}
+],
+"imports": []}'''
+
+[Expect]
+Values = ["DATABASE_URL", "API_KEY"]
+Withheld = ["SIGNING_KEY"]

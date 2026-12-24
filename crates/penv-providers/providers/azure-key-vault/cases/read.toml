@@ -1,0 +1,14 @@
+Source = "https://learn.microsoft.com/en-us/rest/api/keyvault/secrets/get-secret/get-secret"
+
+[[Exchange]]
+Request = "GET /secrets/api-production?api-version=2025-07-01"
+Headers = { authorization = "Bearer {{ fake.token }}" }
+Status = 200
+Response = '''
+{"value": "{\"DATABASE_URL\": \"{{ fake.DATABASE_URL | json }}\", \"LOG_LEVEL\": \"{{ fake.LOG_LEVEL | json }}\", \"PORT\": null}", "contentType": "{{ decoy.CONTENT_TYPE }}",
+ "id": "https://myvault.vault.azure.net/secrets/api-production/version-1", "tags": {"OWNER": "{{ decoy.OWNER }}"},
+ "attributes": {"enabled": true, "created": 1493938410, "updated": 1493938410, "recoveryLevel": "Recoverable+Purgeable"}}'''
+
+[Expect]
+Values = ["DATABASE_URL", "LOG_LEVEL"]
+Unset = ["PORT"]

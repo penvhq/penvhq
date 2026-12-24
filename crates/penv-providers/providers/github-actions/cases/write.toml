@@ -1,0 +1,25 @@
+Source = "https://docs.github.com/en/rest/actions/secrets"
+Set = ["DATABASE_URL", "STRIPE_KEY"]
+
+[[Exchange]]  # the runner mints a real key pair for fake.public_key
+Request = "GET /repos/acme/api/environments/production/secrets/public-key"
+Headers = { authorization = "Bearer {{ fake.token }}", accept = "application/vnd.github+json", x-github-api-version = "2022-11-28" }
+Status = 200
+Response = '{"key_id": "568250167242549743", "key": "{{ fake.public_key }}"}'
+
+[[Exchange]]  # and opens the box to compare: the ciphertext differs every time
+Request = "PUT /repos/acme/api/environments/production/secrets/DATABASE_URL"
+Headers = { authorization = "Bearer {{ fake.token }}", accept = "application/vnd.github+json", x-github-api-version = "2022-11-28" }
+Body = '{"encrypted_value": "{{ fake.DATABASE_URL | sealed }}", "key_id": "568250167242549743"}'
+Status = 204
+Response = ""
+
+[[Exchange]]
+Request = "PUT /repos/acme/api/environments/production/secrets/STRIPE_KEY"
+Headers = { authorization = "Bearer {{ fake.token }}", accept = "application/vnd.github+json", x-github-api-version = "2022-11-28" }
+Body = '{"encrypted_value": "{{ fake.STRIPE_KEY | sealed }}", "key_id": "568250167242549743"}'
+Status = 201
+Response = ""
+
+[Expect]
+Accepted = ["DATABASE_URL", "STRIPE_KEY"]

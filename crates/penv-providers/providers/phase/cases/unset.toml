@@ -1,0 +1,13 @@
+Source = "https://docs.phase.dev/public-api/secrets"
+Existing = ["OLD_TOKEN", "OLD_URL"]
+Unset = ["OLD_TOKEN", "OLD_URL"]
+
+[[Exchange]]
+Request = "DELETE /v1/secrets/?app_id=api&env=production"
+Headers = { authorization = "Bearer {{ fake.token }}" }
+Body = '{"secrets": ["secret_id-OLD_TOKEN", "secret_id-OLD_URL"]}'
+Status = 200
+Response = '{"message": "Deleted 2 secrets"}'
+
+[Expect]
+Accepted = ["OLD_TOKEN", "OLD_URL"]

@@ -1,0 +1,10 @@
+# A good status that failed for one secret fails the read.
+Source = "https://docs.aws.amazon.com/secretsmanager/latest/apireference/API_BatchGetSecretValue.html"
+
+[[Exchange]]
+Request = "POST /"
+Status = 200
+Response = '{"Errors": [{"ErrorCode": "AccessDeniedException", "Message": "fake", "SecretId": "acme/api/production/STRIPE_KEY"}], "SecretValues": []}'
+
+[Expect]
+Outcome = "denied"

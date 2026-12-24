@@ -61,7 +61,7 @@ const META: &[Meta] = &[
     Meta {
         path: "push",
         implemented: true,
-        exit_codes: &[0, 1, 2, 3, 5, 6],
+        exit_codes: &[0, 1, 2, 3, 4, 5, 6],
         human_flags: &["prune"],
         env_flags: &[("env", "PENV_ENV")],
         ..DEFAULT_META
@@ -89,7 +89,7 @@ const META: &[Meta] = &[
     Meta {
         path: "set",
         implemented: true,
-        exit_codes: &[0, 1, 2, 3, 5, 6],
+        exit_codes: &[0, 1, 2, 3, 4, 5, 6],
         human_flags: &["value"],
         env_flags: &[("env", "PENV_ENV")],
         ..DEFAULT_META
@@ -97,7 +97,7 @@ const META: &[Meta] = &[
     Meta {
         path: "unset",
         implemented: true,
-        exit_codes: &[0, 1, 2, 5, 6],
+        exit_codes: &[0, 1, 2, 3, 4, 5, 6],
         env_flags: &[("env", "PENV_ENV")],
         ..DEFAULT_META
     },
@@ -271,6 +271,49 @@ const META: &[Meta] = &[
         implemented: true,
         requires_approval: true,
         exit_codes: &[0, 1, 2, 4, 5],
+        ..DEFAULT_META
+    },
+    Meta {
+        path: "provider",
+        implemented: true,
+        ..DEFAULT_META
+    },
+    Meta {
+        path: "provider ls",
+        implemented: true,
+        ..DEFAULT_META
+    },
+    Meta {
+        path: "provider show",
+        implemented: true,
+        exit_codes: &[0, 1, 3],
+        ..DEFAULT_META
+    },
+    Meta {
+        path: "provider new",
+        implemented: true,
+        ..DEFAULT_META
+    },
+    Meta {
+        path: "provider test",
+        implemented: true,
+        exit_codes: &[0, 1, 3],
+        ..DEFAULT_META
+    },
+    Meta {
+        path: "provider add",
+        implemented: true,
+        requires_approval: true,
+        exit_codes: &[0, 1, 2, 3, 4],
+        human_flags: &["program"],
+        env_flags: &[("program", crate::programs::PINS)],
+        ..DEFAULT_META
+    },
+    Meta {
+        path: "provider rm",
+        implemented: true,
+        requires_approval: true,
+        exit_codes: &[0, 1, 2, 3, 4],
         ..DEFAULT_META
     },
     Meta {

@@ -1,0 +1,56 @@
+# A key deleted between two pages moves the rest up, and one would be missed. The second read shows it.
+Source = "assumed"
+
+[Address]
+Project = "7"
+
+[[Exchange]]
+Request = "GET /api/v4/projects/7/variables?per_page=100"
+Headers = { authorization = "Bearer {{ fake.token }}" }
+Status = 200
+Response = '''
+[
+  {"variable_type": "env_var", "key": "A", "value": "{{ decoy.A }}", "protected": false, "masked": false, "hidden": false, "raw": true, "environment_scope": "production", "description": null}
+]'''
+
+[[Exchange]]
+Request = "GET /api/v4/projects/7/variables?per_page=100&page=2"
+Headers = { authorization = "Bearer {{ fake.token }}" }
+Status = 200
+Response = '''
+[
+  {"variable_type": "env_var", "key": "C", "value": "{{ decoy.C }}", "protected": false, "masked": false, "hidden": false, "raw": true, "environment_scope": "production", "description": null}
+]'''
+
+[[Exchange]]
+Request = "GET /api/v4/projects/7/variables?per_page=100&page=3"
+Headers = { authorization = "Bearer {{ fake.token }}" }
+Status = 200
+Response = '[]'
+
+[[Exchange]]
+Request = "GET /api/v4/projects/7/variables?per_page=100"
+Headers = { authorization = "Bearer {{ fake.token }}" }
+Status = 200
+Response = '''
+[
+  {"variable_type": "env_var", "key": "A", "value": "{{ decoy.A }}", "protected": false, "masked": false, "hidden": false, "raw": true, "environment_scope": "production", "description": null}
+]'''
+
+[[Exchange]]
+Request = "GET /api/v4/projects/7/variables?per_page=100&page=2"
+Headers = { authorization = "Bearer {{ fake.token }}" }
+Status = 200
+Response = '''
+[
+  {"variable_type": "env_var", "key": "B", "value": "{{ decoy.B }}", "protected": false, "masked": false, "hidden": false, "raw": true, "environment_scope": "production", "description": null}
+]'''
+
+[[Exchange]]
+Request = "GET /api/v4/projects/7/variables?per_page=100&page=3"
+Headers = { authorization = "Bearer {{ fake.token }}" }
+Status = 200
+Response = '[]'
+
+[Expect]
+Outcome = "invalid_response"

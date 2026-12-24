@@ -1,0 +1,32 @@
+Title = "AWS SSM Parameter Store"
+Url = "https://ssm.{{ region }}.amazonaws.com"
+Headers = { Content-Type = "application/x-amz-json-1.1", X-Amz-Target = "AmazonSSM.GetParametersByPath" }
+SignWith = "aws-sigv4:ssm"
+ErrorCodeAt = "/__type"
+
+[Credential]
+access_key_id = "AWS_ACCESS_KEY_ID"
+secret_access_key = "AWS_SECRET_ACCESS_KEY"
+session_token = { Env = "AWS_SESSION_TOKEN", Optional = true }
+
+[Setting]
+region = "AWS_REGION"
+
+[[Read]]  # Recursive, so a deeper parameter is listed as skipped, not missed
+Request = "POST /"
+Body = { Path = "/{{ project }}/{{ environment }}/", Recursive = true, WithDecryption = true, MaxResults = 10, NextToken = "{{ next_page }}" }
+NextPage = "/NextToken"
+VariablesAt = "/Parameters/*"
+NameAt = "/Name"
+ValueAt = "/Value"
+NameMatch = "/{{ project }}/{{ environment }}/{{ name }}"
+
+[Errors]
+AccessDeniedException = "denied"
+ExpiredTokenException = "auth"
+IncompleteSignature = "auth"
+InvalidClientTokenId = "auth"
+InvalidSignatureException = "auth"
+NotAuthorized = "denied"
+ThrottlingException = "rate_limited"
+UnrecognizedClientException = "auth"

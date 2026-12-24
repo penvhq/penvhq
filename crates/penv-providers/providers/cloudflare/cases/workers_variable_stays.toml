@@ -1,0 +1,9 @@
+# Cloudflare refuses a secret with the name of a variable, so penv sends nothing.
+Name = "workers"
+Source = "https://developers.cloudflare.com/workers/configuration/secrets/"
+Set = ["DATABASE_URL"]
+Existing = { variables = ["DATABASE_URL"] }
+
+[Expect]
+Refused = ["DATABASE_URL"]
+Outcome = "read_only"

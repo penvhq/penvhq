@@ -1,0 +1,14 @@
+# The name is matched as Bitbucket has it: Production is not production.
+Source = "https://developer.atlassian.com/cloud/bitbucket/rest/api-group-deployments/"
+
+[[Exchange]]
+Request = "GET /2.0/repositories/acme/api/environments"
+Status = 200
+Response = '''
+{"page": 1, "pagelen": 100, "size": 2, "values": [
+  {"type": "deployment_environment", "uuid": "{environment-2}", "name": "Staging"},
+  {"type": "deployment_environment", "uuid": "{environment-3}", "name": "Production"}
+]}'''
+
+[Expect]
+Outcome = "not_found"

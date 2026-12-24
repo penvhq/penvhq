@@ -1,0 +1,17 @@
+# SecretString is left out when the secret holds SecretBinary: the key is listed with no value, not lost.
+Source = "https://docs.aws.amazon.com/secretsmanager/latest/apireference/API_SecretValueEntry.html"
+
+[[Exchange]]
+Request = "POST /"
+Headers = { content-type = "application/x-amz-json-1.1", x-amz-target = "secretsmanager.BatchGetSecretValue" }
+Body = '{"MaxResults": 20, "Filters": [{"Key": "name", "Values": ["acme/api/production"]}]}'
+Status = 200
+Response = '''
+{"Errors": [], "SecretValues": [
+  {"Name": "acme/api/production/KEYSTORE", "SecretBinary": "AAEC", "VersionStages": ["AWSCURRENT"]},
+  {"Name": "acme/api/production/STRIPE_KEY", "SecretString": "{{ fake.STRIPE_KEY }}", "VersionStages": ["AWSCURRENT"]}
+]}'''
+
+[Expect]
+Values = ["STRIPE_KEY"]
+Unset = ["KEYSTORE"]

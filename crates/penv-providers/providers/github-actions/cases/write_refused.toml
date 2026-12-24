@@ -1,0 +1,11 @@
+Source = "assumed"
+Set = ["DATABASE_URL"]
+
+[[Exchange]]
+Request = "GET /repos/acme/api/environments/production/secrets/public-key"
+Status = 403
+Response = '{"message": "Resource not accessible by personal access token"}'
+
+[Expect]
+Refused = ["DATABASE_URL"]
+Outcome = "denied"

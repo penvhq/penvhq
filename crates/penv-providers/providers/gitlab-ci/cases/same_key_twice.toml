@@ -1,0 +1,47 @@
+# GitLab refuses to make these. Masked or not, both are this one environment.
+Source = "assumed"
+
+[Address]
+Project = "7"
+
+[[Exchange]]
+Request = "GET /api/v4/projects/7/variables?per_page=100"
+Headers = { authorization = "Bearer {{ fake.token }}" }
+Status = 200
+Response = '''
+[
+  {"variable_type": "env_var", "key": "DATABASE_URL", "value": "{{ decoy.DATABASE_URL }}", "protected": false, "masked": false, "hidden": false, "raw": true, "environment_scope": "production", "description": null},
+  {"variable_type": "env_var", "key": "DATABASE_URL", "value": "{{ decoy.DATABASE_URL_MASKED }}", "protected": false, "masked": true, "hidden": false, "raw": true, "environment_scope": "production", "description": null}
+]'''
+
+[[Exchange]]
+Request = "GET /api/v4/projects/7/variables?per_page=100&page=2"
+Headers = { authorization = "Bearer {{ fake.token }}" }
+Status = 200
+Response = '[]'
+
+[[Exchange]]
+Request = "GET /api/v4/projects/7/variables?per_page=100"
+Headers = { authorization = "Bearer {{ fake.token }}" }
+Status = 200
+Response = '''
+[
+  {"variable_type": "env_var", "key": "DATABASE_URL", "value": "{{ decoy.DATABASE_URL }}", "protected": false, "masked": false, "hidden": false, "raw": true, "environment_scope": "production", "description": null},
+  {"variable_type": "env_var", "key": "DATABASE_URL", "value": "{{ decoy.DATABASE_URL_MASKED }}", "protected": false, "masked": true, "hidden": false, "raw": true, "environment_scope": "production", "description": null}
+]'''
+
+[[Exchange]]
+Request = "GET /api/v4/projects/7/variables?per_page=100&page=2"
+Headers = { authorization = "Bearer {{ fake.token }}" }
+Status = 200
+Response = '[]'
+
+[[Exchange]]
+Request = "POST /api/graphql"
+Headers = { authorization = "Bearer {{ fake.token }}" }
+Body = '{"query": "query($ids: [ID!]) { projects(ids: $ids) { nodes { inheritedCiVariables(first: 1) { __typename nodes { key } } } } }", "variables": {"ids": ["gid://gitlab/Project/7"]}}'
+Status = 200
+Response = '{"data": {"projects": {"nodes": [{"inheritedCiVariables": {"__typename": "InheritedCiVariableConnection", "nodes": []}}]}}}'
+
+[Expect]
+Outcome = "invalid_response"

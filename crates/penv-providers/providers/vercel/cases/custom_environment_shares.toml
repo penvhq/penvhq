@@ -1,0 +1,32 @@
+# A write would change the custom environment too.
+Source = "https://vercel.com/docs/rest-api/projects/retrieve-the-environment-variables-of-a-project-by-id-or-name"
+
+[[Exchange]]
+Request = "GET /v9/projects/api?slug=acme"
+Headers = { authorization = "Bearer {{ fake.token }}" }
+Status = 200
+Response = '{"id": "prj_1", "name": "api", "accountId": "team_1"}'
+
+[[Exchange]]
+Request = "GET /v1/env?projectId=prj_1&slug=acme"
+Headers = { authorization = "Bearer {{ fake.token }}" }
+Status = 200
+Response = '{"data": [], "pagination": {"count": 0, "next": null, "prev": null}}'
+
+[[Exchange]]
+Request = "GET /v10/projects/api/env?slug=acme"
+Headers = { authorization = "Bearer {{ fake.token }}" }
+Status = 200
+Response = '''
+{"envs": [
+  {"id": "env_u", "key": "API_KEY", "type": "encrypted", "value": "{{ decoy.CIPHER }}", "target": ["production"], "decrypted": false, "customEnvironmentIds": ["env_1"]}
+], "pagination": {"count": 1, "next": null, "prev": null}, "hiddenProductionEnvCount": 0}'''
+
+[[Exchange]]
+Request = "GET /v1/projects/api/env/env_u?slug=acme"
+Headers = { authorization = "Bearer {{ fake.token }}" }
+Status = 200
+Response = '{"id": "env_u", "key": "API_KEY", "type": "encrypted", "value": "{{ decoy.API_KEY }}", "target": ["production"], "decrypted": true, "customEnvironmentIds": ["env_1"]}'
+
+[Expect]
+Outcome = "invalid_response"

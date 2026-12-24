@@ -1,0 +1,23 @@
+# org = namespace; the variable's path is project/environment
+Title = "HashiCorp Nomad"
+Url = "{{ addr }}"
+Headers = { X-Nomad-Token = "{{ token }}" }
+
+[Credential]
+token = { Env = "NOMAD_TOKEN", Optional = true }  # ACLs may be off
+
+[Setting]
+addr = { Env = "NOMAD_ADDR", Default = "http://127.0.0.1:4646" }
+
+[[Read]]
+Request = "GET /v1/var/{{ project }}/{{ environment }}?namespace={{ org }}"
+VariablesAt = "/Items/*"
+NextPage = "none"
+
+[[Write]]
+Request = "GET /v1/var/{{ project }}/{{ environment }}?namespace={{ org }}"
+Capture = { document = "/Items", version = "/ModifyIndex" }
+
+[[Write]]  # only if nobody wrote in between, else 409
+Request = "PUT /v1/var/{{ project }}/{{ environment }}?namespace={{ org }}&cas={{ version }}"
+Body = { Items = "{{ document }}" }

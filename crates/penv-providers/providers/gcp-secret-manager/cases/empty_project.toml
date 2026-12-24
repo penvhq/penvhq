@@ -1,0 +1,10 @@
+# Google leaves an empty list out of its answer, so a project with no secrets fails.
+Source = "assumed"
+
+[[Exchange]]
+Request = "GET /v1/projects/api/secrets"
+Status = 200
+Response = '{}'
+
+[Expect]
+Outcome = "invalid_response"

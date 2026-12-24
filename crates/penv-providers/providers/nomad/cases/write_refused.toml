@@ -1,0 +1,22 @@
+# A policy with read and no write.
+Source = "https://github.com/hashicorp/nomad/blob/main/nomad/variables_endpoint.go"
+Existing = ["DATABASE_URL"]
+Set = ["DATABASE_URL"]
+
+[Address]
+Org = "prod"
+
+[[Exchange]]
+Request = "GET /v1/var/api/production?namespace=prod"
+Status = 200
+Response = '{"Namespace": "prod", "Path": "api/production", "ModifyIndex": 1457, "Items": {"DATABASE_URL": "{{ decoy.DATABASE_URL }}"}}'
+
+[[Exchange]]
+Request = "PUT /v1/var/api/production?namespace=prod&cas=1457"
+Body = '{"Items": {"DATABASE_URL": "{{ fake.DATABASE_URL }}"}}'
+Status = 403
+Response = 'Permission denied {{ fake.DATABASE_URL }}'
+
+[Expect]
+Refused = ["DATABASE_URL"]
+Outcome = "denied"

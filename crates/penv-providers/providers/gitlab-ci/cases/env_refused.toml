@@ -1,0 +1,14 @@
+# The token may see the project and not its variables.
+Source = "https://docs.gitlab.com/api/rest/troubleshooting/"
+
+[Address]
+Project = "7"
+
+[[Exchange]]
+Request = "GET /api/v4/projects/7/variables?per_page=100"
+Headers = { authorization = "Bearer {{ fake.token }}" }
+Status = 403
+Response = '{"message": "403 Forbidden"}'
+
+[Expect]
+Outcome = "denied"

@@ -1,0 +1,33 @@
+# target may be a list or one text.
+Source = "https://vercel.com/docs/rest-api/projects/retrieve-the-environment-variables-of-a-project-by-id-or-name"
+
+[[Exchange]]
+Request = "GET /v9/projects/api?slug=acme"
+Headers = { authorization = "Bearer {{ fake.token }}" }
+Status = 200
+Response = '{"id": "prj_1", "name": "api", "accountId": "team_1"}'
+
+[[Exchange]]
+Request = "GET /v1/env?projectId=prj_1&slug=acme"
+Headers = { authorization = "Bearer {{ fake.token }}" }
+Status = 200
+Response = '{"data": [], "pagination": {"count": 0, "next": null, "prev": null}}'
+
+[[Exchange]]
+Request = "GET /v10/projects/api/env?slug=acme"
+Headers = { authorization = "Bearer {{ fake.token }}" }
+Status = 200
+Response = '''
+{"envs": [
+  {"id": "env_a", "key": "DATABASE_URL", "type": "encrypted", "value": "{{ decoy.CIPHER }}", "target": "production", "decrypted": false, "customEnvironmentIds": []},
+  {"id": "env_b", "key": "PREVIEW_KEY", "type": "encrypted", "value": "{{ decoy.CIPHER }}", "target": "preview", "decrypted": false, "customEnvironmentIds": []}
+], "pagination": {"count": 2, "next": null, "prev": null}}'''
+
+[[Exchange]]
+Request = "GET /v1/projects/api/env/env_a?slug=acme"
+Headers = { authorization = "Bearer {{ fake.token }}" }
+Status = 200
+Response = '{"id": "env_a", "key": "DATABASE_URL", "type": "encrypted", "value": "{{ fake.DATABASE_URL }}", "target": "production", "decrypted": true, "customEnvironmentIds": []}'
+
+[Expect]
+Values = ["DATABASE_URL"]

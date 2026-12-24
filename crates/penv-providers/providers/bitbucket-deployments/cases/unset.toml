@@ -1,0 +1,12 @@
+Source = "https://developer.atlassian.com/cloud/bitbucket/rest/api-group-pipelines/"
+Existing = ["OLD_TOKEN"]
+Unset = ["OLD_TOKEN"]
+
+[[Exchange]]
+Request = "DELETE /2.0/repositories/acme/api/deployments_config/environments/environment_uuid/variables/variable_uuid-OLD_TOKEN"
+Headers = { authorization = "Bearer {{ fake.token }}" }
+Status = 204
+Response = ""
+
+[Expect]
+Accepted = ["OLD_TOKEN"]

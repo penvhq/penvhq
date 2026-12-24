@@ -1,0 +1,17 @@
+Name = "workers"
+Source = "https://developers.cloudflare.com/changelog/post/2026-06-03-bulk-secrets-api/"
+Set = ["DATABASE_URL", "STRIPE_KEY"]
+
+[[Exchange]]
+Request = "PATCH /client/v4/accounts/acme/workers/scripts/api-production/secrets-bulk"
+Headers = { authorization = "Bearer {{ fake.token }}" }
+Body = '''
+{"secrets": {
+  "DATABASE_URL": {"type": "secret_text", "name": "DATABASE_URL", "text": "{{ fake.DATABASE_URL }}"},
+  "STRIPE_KEY": {"type": "secret_text", "name": "STRIPE_KEY", "text": "{{ fake.STRIPE_KEY }}"}
+}}'''
+Status = 200
+Response = '{"success": true, "errors": [], "messages": [], "result": {}}'
+
+[Expect]
+Accepted = ["DATABASE_URL", "STRIPE_KEY"]

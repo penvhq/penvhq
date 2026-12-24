@@ -1,0 +1,21 @@
+# The last key goes: an empty map is stored, and the path stays.
+Source = "https://developer.hashicorp.com/vault/api-docs/secret/kv/kv-v2"
+Existing = ["OLD_TOKEN"]
+Unset = ["OLD_TOKEN"]
+
+[Address]
+Org = "secret"
+
+[[Exchange]]
+Request = "GET /v1/secret/data/api/production"
+Status = 200
+Response = '{"data": {"data": {"OLD_TOKEN": "{{ decoy.OLD_TOKEN }}"}, "metadata": {"version": 7}}}'
+
+[[Exchange]]
+Request = "POST /v1/secret/data/api/production"
+Body = '{"options": {"cas": 7}, "data": {}}'
+Status = 200
+Response = '{"data": {"version": 8}}'
+
+[Expect]
+Accepted = ["OLD_TOKEN"]

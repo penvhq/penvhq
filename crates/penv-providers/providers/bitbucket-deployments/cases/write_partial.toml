@@ -1,0 +1,20 @@
+# 409: someone else created the key since penv looked. STRIPE_KEY was not sent; run it again and penv replaces.
+Source = "https://developer.atlassian.com/cloud/bitbucket/rest/api-group-pipelines/"
+Set = ["API_KEY", "DATABASE_URL", "STRIPE_KEY"]
+
+[[Exchange]]
+Request = "POST /2.0/repositories/acme/api/deployments_config/environments/environment_uuid/variables"
+Body = '{"key": "API_KEY", "value": "{{ fake.API_KEY }}", "secured": true}'
+Status = 201
+Response = '{"type": "pipeline_variable", "key": "API_KEY", "secured": true}'
+
+[[Exchange]]
+Request = "POST /2.0/repositories/acme/api/deployments_config/environments/environment_uuid/variables"
+Body = '{"key": "DATABASE_URL", "value": "{{ fake.DATABASE_URL }}", "secured": true}'
+Status = 409
+Response = '{"type": "error", "error": {"message": "{{ fake.DATABASE_URL }}"}}'
+
+[Expect]
+Accepted = ["API_KEY"]
+Refused = ["DATABASE_URL"]
+Outcome = "invalid_response"

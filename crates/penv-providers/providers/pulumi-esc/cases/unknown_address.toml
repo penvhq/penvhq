@@ -1,0 +1,12 @@
+Source = "https://api.pulumi.com/api/openapi/pulumi-spec.json"
+
+[Address]
+Org = "acme"
+
+[[Exchange]]
+Request = "POST /api/esc/environments/acme/api/production/open"
+Status = 404
+Response = '{"code": 404, "message": "fake"}'
+
+[Expect]
+Outcome = "not_found"

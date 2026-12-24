@@ -1,0 +1,16 @@
+Source = "https://docs.aws.amazon.com/secretsmanager/latest/apireference/API_BatchGetSecretValue.html"
+
+[[Exchange]]
+Request = "POST /"
+Headers = { content-type = "application/x-amz-json-1.1", x-amz-target = "secretsmanager.BatchGetSecretValue" }
+Body = '{"MaxResults": 20, "Filters": [{"Key": "name", "Values": ["acme/api/production"]}]}'
+Status = 200
+Response = '''
+{"Errors": [], "SecretValues": [
+  {"ARN": "arn:aws:secretsmanager:us-west-2:123456789012:secret:x-a1b2c3", "CreatedDate": 1.700591229801E9, "Name": "acme/api/production/DATABASE_URL", "SecretString": "{{ fake.DATABASE_URL }}", "VersionStages": ["AWSCURRENT"]},
+  {"ARN": "arn:aws:secretsmanager:us-west-2:123456789012:secret:x-a1b2c3", "CreatedDate": 1.700591229801E9, "Name": "acme/api/production/STRIPE_KEY", "SecretString": "{{ fake.STRIPE_KEY }}", "VersionStages": ["AWSCURRENT"]},
+  {"ARN": "arn:aws:secretsmanager:us-west-2:123456789012:secret:x-a1b2c3", "CreatedDate": 1.700591229801E9, "Name": "acme/api/production-old/DATABASE_URL", "SecretString": "{{ decoy.DATABASE_URL }}", "VersionStages": ["AWSCURRENT"]}
+]}'''
+
+[Expect]
+Values = ["DATABASE_URL", "STRIPE_KEY"]

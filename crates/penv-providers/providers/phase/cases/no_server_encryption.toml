@@ -1,0 +1,10 @@
+# The docs ask for server-side encryption and show no answer for an app without it.
+Source = "assumed"
+
+[[Exchange]]
+Request = "GET /v1/secrets/?app_id=api&env=production&path=/&dynamic=true"
+Status = 400
+Response = '{"error": "refused"}'
+
+[Expect]
+Outcome = "invalid_response"

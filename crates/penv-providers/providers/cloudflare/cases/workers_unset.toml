@@ -1,0 +1,12 @@
+Name = "workers"
+Source = "https://developers.cloudflare.com/api/resources/workers/subresources/scripts/subresources/secrets/methods/delete"
+Existing = { secrets = ["OLD_TOKEN"] }
+Unset = ["OLD_TOKEN"]
+
+[[Exchange]]
+Request = "DELETE /client/v4/accounts/acme/workers/scripts/api-production/secrets/OLD_TOKEN"
+Status = 200
+Response = '{"success": true, "errors": [], "messages": []}'
+
+[Expect]
+Accepted = ["OLD_TOKEN"]

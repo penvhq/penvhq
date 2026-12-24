@@ -1,0 +1,24 @@
+# https://docs.cloud.google.com/secret-manager/docs/access-secret-version
+# Read only: Google says a read just after a write "may take a few hours" to see it.
+Title = "Google Secret Manager"
+Url = "https://secretmanager.googleapis.com"
+Headers = { Authorization = "Bearer {{ token }}" }
+ErrorCodeAt = "/error/status"
+
+[Credential]
+token = "GOOGLE_OAUTH_ACCESS_TOKEN"
+
+[[Read]]  # global secrets only: regional ones live on another host and are not listed
+Request = "GET /v1/projects/{{ project }}/secrets?pageToken={{ next_page }}"
+VariablesAt = "/secrets/*"
+NameAt = "/name"
+NameMatch = "projects/*/secrets/{{ environment }}_{{ name }}"
+NextPage = "/nextPageToken"
+
+[[Read]]
+Request = "GET /v1/projects/{{ project }}/secrets/{{ environment }}_{{ name }}/versions/latest:access"
+ValueAt = "/payload/data"
+DecodeValue = "base64"
+
+[Errors]
+FAILED_PRECONDITION = "not_found"

@@ -8,6 +8,7 @@ use crate::error::{CliError, Exit};
 struct Lists {
     refused_names: Vec<String>,
     refused_prefixes: Vec<String>,
+    vendor_names: Vec<String>,
     scrubbed_names: Vec<String>,
     scrubbed_prefixes: Vec<String>,
 }
@@ -28,6 +29,7 @@ fn lists() -> &'static Lists {
         Lists {
             refused_names: words("refused", "names"),
             refused_prefixes: words("refused", "prefixes"),
+            vendor_names: words("vendor", "names"),
             scrubbed_names: words("scrubbed", "names"),
             scrubbed_prefixes: words("scrubbed", "prefixes"),
         }
@@ -43,15 +45,23 @@ pub enum Refused {
     NotIdentifier,
 }
 
+/// Who holds the values a run was given.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum From {
+    Penv,
+    Vendor,
+}
+
 /// `name` is the variable `penv run` would set, which is the key's own name.
-pub fn refused(name: &str) -> Option<Refused> {
+pub fn refused(name: &str, from: From) -> Option<Refused> {
     if !is_identifier(name) {
         return Some(Refused::NotIdentifier);
     }
     let upper = name.to_ascii_uppercase();
     let lists = lists();
     let reserved = lists.refused_names.contains(&upper)
-        || lists.refused_prefixes.iter().any(|p| upper.starts_with(p));
+        || lists.refused_prefixes.iter().any(|p| upper.starts_with(p))
+        || (from == From::Vendor && lists.vendor_names.contains(&upper));
     reserved.then_some(Refused::Reserved)
 }
 
@@ -74,10 +84,13 @@ pub fn scrubbed(name: &str) -> bool {
 
 /// Refuse the run when any key would set a variable it may not. Each pair is
 /// the parameter as a person knows it (`path/name`) and the variable's name.
-pub fn check<'a>(keys: impl IntoIterator<Item = (String, &'a str)>) -> Result<(), CliError> {
+pub fn check<'a>(
+    from: From,
+    keys: impl IntoIterator<Item = (String, &'a str)>,
+) -> Result<(), CliError> {
     let mut reasons = Vec::new();
     for (parameter, name) in keys {
-        match refused(name) {
+        match refused(name, from) {
             Some(Refused::Reserved) => reasons.push(format!(
                 "{parameter} maps to {}, which would change how your command runs.",
                 name.to_ascii_uppercase()
@@ -125,7 +138,11 @@ mod tests {
     fn every_prefix_is_refused_in_any_case() {
         for prefix in &lists().refused_prefixes {
             for name in cases(&format!("{prefix}X")) {
-                assert_eq!(refused(&name), Some(Refused::Reserved), "{name}");
+                assert_eq!(
+                    refused(&name, From::Penv),
+                    Some(Refused::Reserved),
+                    "{name}"
+                );
             }
         }
         for name in [
@@ -135,7 +152,7 @@ mod tests {
             "CARGO_REGISTRIES_X_INDEX",
             "PYTHONSTARTUP",
         ] {
-            assert_eq!(refused(name), Some(Refused::Reserved), "{name}");
+            assert_eq!(refused(name, From::Penv), Some(Refused::Reserved), "{name}");
         }
     }
 
@@ -162,7 +179,11 @@ mod tests {
             "PENV_TOKEN",
         ] {
             for name in cases(sample) {
-                assert_eq!(refused(&name), Some(Refused::Reserved), "{name}");
+                assert_eq!(
+                    refused(&name, From::Penv),
+                    Some(Refused::Reserved),
+                    "{name}"
+                );
             }
         }
     }
@@ -185,8 +206,27 @@ mod tests {
             "PENV_FREE_TIER_KEY_ROOT_SEALED",
             "PENV_DEK_CACHE_TTL_SECONDS",
         ] {
-            assert_eq!(refused(name), None, "{name}");
+            assert_eq!(refused(name, From::Penv), None, "{name}");
         }
+    }
+
+    #[test]
+    fn a_proxy_or_an_authority_is_refused_from_a_vendor_and_not_from_penv_cloud() {
+        for sample in [
+            "HTTPS_PROXY",
+            "HTTP_PROXY",
+            "ALL_PROXY",
+            "SSL_CERT_FILE",
+            "SSL_CERT_DIR",
+            "AWS_CONFIG_FILE",
+        ] {
+            for name in cases(sample) {
+                assert_eq!(refused(&name, From::Vendor), Some(Refused::Reserved));
+                assert_eq!(refused(&name, From::Penv), None, "{name}");
+            }
+        }
+        assert_eq!(refused("PATH", From::Vendor), Some(Refused::Reserved));
+        assert_eq!(refused("PROXY_URL", From::Vendor), None);
     }
 
     #[test]
@@ -201,17 +241,24 @@ mod tests {
             "ÄPFEL",
             "a/b",
         ] {
-            assert_eq!(refused(name), Some(Refused::NotIdentifier), "{name:?}");
+            assert_eq!(
+                refused(name, From::Penv),
+                Some(Refused::NotIdentifier),
+                "{name:?}"
+            );
         }
     }
 
     #[test]
     fn the_refusal_names_the_parameter_and_the_variable_and_never_a_value() {
-        let error = check([
-            ("db/node_options".to_string(), "node_options"),
-            ("PORT".to_string(), "PORT"),
-            ("api/my.key".to_string(), "my.key"),
-        ])
+        let error = check(
+            From::Penv,
+            [
+                ("db/node_options".to_string(), "node_options"),
+                ("PORT".to_string(), "PORT"),
+                ("api/my.key".to_string(), "my.key"),
+            ],
+        )
         .unwrap_err();
         assert_eq!(error.code, "reserved_name");
         assert_eq!(error.exit, Exit::Validation);
@@ -233,7 +280,7 @@ mod tests {
             "{}",
             error.fix
         );
-        assert!(check([("PORT".to_string(), "PORT")]).is_ok());
+        assert!(check(From::Vendor, [("PORT".to_string(), "PORT")]).is_ok());
     }
 
     #[test]

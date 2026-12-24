@@ -1,0 +1,24 @@
+# "region" is a Terraform input, not an environment variable.
+Source = "https://developer.hashicorp.com/terraform/cloud-docs/api-docs/workspace-variables"
+
+[[Exchange]]
+Request = "GET /api/v2/organizations/acme/workspaces/api-production"
+Headers = { authorization = "Bearer {{ fake.token }}", content-type = "application/vnd.api+json" }
+Status = 200
+Response = '{"data": {"id": "ws-fake", "type": "workspaces"}}'
+
+[[Exchange]]
+Request = "GET /api/v2/workspaces/ws-fake/varsets"
+Headers = { authorization = "Bearer {{ fake.token }}", content-type = "application/vnd.api+json" }
+Status = 200
+Response = '{"data": []}'
+
+[[Exchange]]
+Request = "GET /api/v2/workspaces/ws-fake/vars"
+Headers = { authorization = "Bearer {{ fake.token }}", content-type = "application/vnd.api+json" }
+Status = 200
+Response = '{"data": [{"id": "var-1", "type": "vars", "attributes": {"key": "LOG_LEVEL", "value": "{{ fake.LOG_LEVEL }}", "sensitive": false, "category": "env", "hcl": false}}, {"id": "var-2", "type": "vars", "attributes": {"key": "DATABASE_URL", "value": null, "sensitive": true, "category": "env", "hcl": false}}, {"id": "var-3", "type": "vars", "attributes": {"key": "region", "value": "{{ decoy.region }}", "sensitive": false, "category": "terraform", "hcl": false}}]}'
+
+[Expect]
+Values = ["LOG_LEVEL"]
+Withheld = ["DATABASE_URL"]

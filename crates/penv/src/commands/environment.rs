@@ -25,6 +25,7 @@ pub fn run(
     env: &Env,
     agent_flag: bool,
 ) -> Result<Report, CliError> {
+    crate::providers::penv_only(env, "penv env")?;
     let detection = detect_here(env, std::io::stdout().is_terminal());
     let cloud = Cloud::open(env, &detection)?;
     cloud.require(Capability::Manage)?;

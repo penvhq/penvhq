@@ -1,0 +1,10 @@
+Source = "assumed"
+Name = "pages"
+
+[[Exchange]]
+Request = "GET /client/v4/accounts/acme/pages/projects/api"
+Status = 404
+Response = '{"success": false, "errors": [{"code": 8000007, "message": "Project not found."}], "messages": [], "result": null}'
+
+[Expect]
+Outcome = "not_found"

@@ -1,0 +1,19 @@
+Source = "https://developer.hashicorp.com/vault/api-docs/secret/kv/kv-v2"
+Set = ["DATABASE_URL"]
+
+[Address]
+Org = "secret"
+
+[[Exchange]]
+Request = "GET /v1/secret/data/api/production"
+Status = 404
+Response = '{"errors": []}'
+
+[[Exchange]]  # no document: version 0, which Vault takes as "only if it does not exist"
+Request = "POST /v1/secret/data/api/production"
+Body = '{"options": {"cas": 0}, "data": {"DATABASE_URL": "{{ fake.DATABASE_URL }}"}}'
+Status = 200
+Response = '{"data": {"version": 1}}'
+
+[Expect]
+Accepted = ["DATABASE_URL"]

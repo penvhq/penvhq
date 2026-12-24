@@ -1,0 +1,13 @@
+Source = "https://vercel.com/docs/rest-api/projects/create-one-or-more-environment-variables"
+Set = ["STRIPE_KEY"]
+
+[[Exchange]]
+Request = "POST /v10/projects/api/env?slug=acme"
+Headers = { authorization = "Bearer {{ fake.token }}" }
+Body = '{"key": "STRIPE_KEY", "value": "{{ fake.STRIPE_KEY }}", "type": "encrypted", "target": ["production"]}'
+Status = 201
+Response = '{"created": [], "failed": [{"error": {"code": "x", "message": "{{ fake.STRIPE_KEY }}"}}]}'
+
+[Expect]
+Refused = ["STRIPE_KEY"]
+Outcome = "invalid_response"

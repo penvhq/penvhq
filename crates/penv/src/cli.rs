@@ -24,7 +24,7 @@ const GROUPS: &[(&str, &[&str])] = &[
         "Cloud",
         &["login", "logout", "project", "env", "machine", "app"],
     ),
-    ("This tool", &["upgrade", "help"]),
+    ("This tool", &["provider", "upgrade", "help"]),
 ];
 
 fn help_template() -> String {
@@ -149,6 +149,12 @@ pub enum Command {
         /// Delete cloud keys the schema no longer lists
         #[arg(long)]
         prune: bool,
+        /// The vendor's own address to push to, where nobody can answer: <provider>:<address>/<environment>. That push deletes nothing
+        #[arg(long, value_name = "PLACE")]
+        to: Option<String>,
+        /// Show what would change at the vendor, and send nothing
+        #[arg(long)]
+        dry_run: bool,
     },
 
     /// Write a .env file from the cloud
@@ -174,6 +180,12 @@ pub enum Command {
         /// Refused: a value passed here lands in the shell history
         #[arg(long, value_name = "VALUE")]
         value: Option<String>,
+        /// The vendor's own address to write to, where nobody can answer: <provider>:<address>/<environment>
+        #[arg(long, value_name = "PLACE", conflicts_with = "env")]
+        to: Option<String>,
+        /// Show what would change at the vendor, and send nothing
+        #[arg(long)]
+        dry_run: bool,
     },
 
     /// Delete one value
@@ -183,6 +195,12 @@ pub enum Command {
         /// The environment to write to
         #[arg(long)]
         env: Option<String>,
+        /// The vendor's own address to write to, where nobody can answer: <provider>:<address>/<environment>
+        #[arg(long, value_name = "PLACE", conflicts_with = "env")]
+        to: Option<String>,
+        /// Show what would change at the vendor, and send nothing
+        #[arg(long)]
+        dry_run: bool,
     },
 
     /// List your keys and show which ones have a value
@@ -310,6 +328,12 @@ pub enum Command {
         command: AppCommand,
     },
 
+    /// The secrets providers penv reads from: ls, show, new, test, add, rm
+    Provider {
+        #[command(subcommand)]
+        command: ProviderCommand,
+    },
+
     /// Replace penv with the latest release
     Upgrade {
         /// latest (the default), next for prereleases too, or a version such as 1.2.0
@@ -420,6 +444,40 @@ pub enum AppCommand {
     Revoke {
         /// The connection id, from penv app ls
         id: String,
+    },
+}
+
+#[derive(Debug, Subcommand)]
+pub enum ProviderCommand {
+    /// List the providers penv ships and the ones you added
+    Ls,
+    /// Show a provider's @penv= line and the variables it needs, never a value
+    Show {
+        /// The provider, such as doppler
+        provider: String,
+    },
+    /// Write the folder of a new provider for you to fill in
+    New {
+        /// The provider's name, such as acme-vault
+        slug: String,
+    },
+    /// Replay a provider's recorded cases; nothing is sent
+    Test {
+        /// The provider, or the path of its folder
+        provider: String,
+    },
+    /// Allow the program a provider is read with, or add your own provider's folder
+    Add {
+        /// The provider, or the path of a folder
+        provider: String,
+        /// Accept only the program with this sha256
+        #[arg(long, value_name = "SHA256")]
+        program: Option<String>,
+    },
+    /// Take back what add allowed or added
+    Rm {
+        /// The provider
+        provider: String,
     },
 }
 

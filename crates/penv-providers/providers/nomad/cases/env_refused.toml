@@ -1,0 +1,13 @@
+# A token whose policy does not read this path.
+Source = "https://github.com/hashicorp/nomad/blob/main/command/agent/http.go"
+
+[Address]
+Org = "prod"
+
+[[Exchange]]
+Request = "GET /v1/var/api/production?namespace=prod"
+Status = 403
+Response = 'Permission denied'
+
+[Expect]
+Outcome = "denied"

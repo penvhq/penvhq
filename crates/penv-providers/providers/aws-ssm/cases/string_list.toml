@@ -1,0 +1,13 @@
+# A StringList comes as one string (with commas), and is read as that one value.
+Source = "https://docs.aws.amazon.com/systems-manager/latest/APIReference/API_Parameter.html"
+
+[[Exchange]]
+Request = "POST /"
+Headers = { content-type = "application/x-amz-json-1.1", x-amz-target = "AmazonSSM.GetParametersByPath" }
+Body = '{"Path": "/api/production/", "Recursive": true, "WithDecryption": true, "MaxResults": 10}'
+Status = 200
+Response = '''
+{"Parameters": [{"Name": "/api/production/HOSTS", "Type": "StringList", "Value": "{{ fake.HOSTS }}", "Version": 1}]}'''
+
+[Expect]
+Values = ["HOSTS"]

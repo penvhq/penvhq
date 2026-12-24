@@ -1,0 +1,9 @@
+Source = "assumed"
+
+[[Exchange]]
+Request = "GET /v1/projects/api/secrets"
+Status = 404
+Response = '{"error": {"code": 404, "message": "request failed", "status": "NOT_FOUND"}}'
+
+[Expect]
+Outcome = "not_found"

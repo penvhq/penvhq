@@ -1,0 +1,15 @@
+Source = "https://developer.hashicorp.com/nomad/api-docs/variables/variables"
+
+[Address]
+Org = "prod"
+
+[[Exchange]]
+Request = "GET /v1/var/api/production?namespace=prod"
+Headers = { x-nomad-token = "{{ fake.token }}" }
+Status = 200
+Response = '''
+{"Namespace": "prod", "Path": "api/production", "CreateIndex": 1457, "ModifyIndex": 1457, "CreateTime": 1662061225600373000, "ModifyTime": 1662061225600373000,
+ "Items": {"DATABASE_URL": "{{ fake.DATABASE_URL }}", "API_KEY": "{{ fake.API_KEY }}"}}'''
+
+[Expect]
+Values = ["DATABASE_URL", "API_KEY"]

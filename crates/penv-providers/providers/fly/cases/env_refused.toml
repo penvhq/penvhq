@@ -1,0 +1,9 @@
+Source = "assumed"
+
+[[Exchange]]
+Request = "GET /v1/apps/api-production/secrets"
+Status = 403
+Response = '{"error": "fake"}'
+
+[Expect]
+Outcome = "denied"

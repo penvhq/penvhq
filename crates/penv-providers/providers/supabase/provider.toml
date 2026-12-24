@@ -1,0 +1,31 @@
+# https://api.supabase.com/api/v1-json
+# org = organization slug. One Supabase project per environment, named "project environment": "api production".
+# The space matters: an environment name cannot hold one, so two addresses never give one name.
+# penv lists the names; Supabase gives back a digest, never the value.
+Title = "Supabase Edge Functions"
+Url = "https://api.supabase.com"
+Headers = { Authorization = "Bearer {{ token }}" }
+
+[Credential]
+token = "SUPABASE_ACCESS_TOKEN"
+
+[[Read]]  # name to ref. None fails, and so do two: project names may repeat
+Request = "GET /v1/projects"
+Capture = { ref = "/*/ref" }
+KeepIf = { "/name" = "{{ project }} {{ environment }}", "/organization_slug" = "{{ org }}" }
+NextPage = "none"
+
+[[Read]]
+Request = "GET /v1/projects/{{ ref }}/secrets"
+VariablesAt = "/*"
+NameAt = "/name"
+ValueAt = "withheld"  # "value" is a digest
+NextPage = "none"
+
+[[Write]]  # creates or overwrites; at most 100; a SUPABASE_ name refuses the request
+Request = "POST /v1/projects/{{ ref }}/secrets"
+Body = [{ name = "{{ name }}", value = "{{ value }}" }]
+
+[[Unset]]
+Request = "DELETE /v1/projects/{{ ref }}/secrets"
+Body = ["{{ name }}"]

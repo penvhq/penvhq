@@ -1,0 +1,49 @@
+# https://openapi.vercel.sh  org = team slug, environment = production, preview or development
+# Refused: linked team shared variables; an entry for one git branch, or one a custom environment shares.
+# New keys are readable by project members who may see values.
+# Vercel's write-only type is not used: penv could not read them back.
+Title = "Vercel"
+Url = "https://api.vercel.com"
+Headers = { Authorization = "Bearer {{ token }}" }
+
+[Credential]
+token = "VERCEL_TOKEN"
+
+[[Read]]  # the shared list is filtered by project id, {{ project }} may be a name
+Request = "GET /v9/projects/{{ project }}?slug={{ org }}"
+Capture = { project_id = "/id" }
+
+[[Read]]  # a team shared variable is missing from the list below
+Request = "GET /v1/env?projectId={{ project_id }}&slug={{ org }}"
+FailIfFound = "/data/*"
+
+[[Read]]  # an entry withheld here is not asked for below, so it has no entry_id: a push or unset of it is refused
+Request = "GET /v10/projects/{{ project }}/env?slug={{ org }}"
+VariablesAt = "/envs/*"
+NameAt = "/key"
+Capture = { env_id = "/id" }
+KeepIf = { "/target" = "{{ environment }}" }
+ValueWithheldIf = [{ "/type" = "system" }, { "/type" = "secret" }]  # both hold a reference, not the value
+FailIfFound = ["/hiddenProductionEnvCount", "/pagination/next"]  # keys this token may not see; a page no parameter asks for
+NextPage = "none"
+
+[[Read]]  # the list gives "encrypted" values still encrypted; this gives them in the clear
+Request = "GET /v1/projects/{{ project }}/env/{{ env_id }}?slug={{ org }}"
+FailIfFound = ["/gitBranch", "/customEnvironmentIds"]
+Capture = { entry_id = "/id", decrypted = "/decrypted" }  # an answer without them fails the read. Test live: the spec lets one answer omit "decrypted"
+ValueAt = "/value"
+ValueWithheldIf = [{ "/decrypted" = false }, { "/type" = "sensitive" }, { "/visibility" = "secret" }]  # its entry_id is kept, so it can be replaced
+
+[[Write]]  # "encrypted" can be read back, "sensitive" cannot
+OnlyIf = "variable_missing"
+Request = "POST /v10/projects/{{ project }}/env?slug={{ org }}"
+Body = { key = "{{ name }}", value = "{{ value }}", type = "encrypted", target = ["{{ environment }}"] }
+FailIfFound = "/failed/*"  # a 201 can still hold failures
+
+[[Write]]  # value alone: type and targets stay
+OnlyIf = "variable_exists"
+Request = "PATCH /v9/projects/{{ project }}/env/{{ entry_id }}?slug={{ org }}"
+Body = { value = "{{ value }}" }
+
+[[Unset]]
+Request = "DELETE /v9/projects/{{ project }}/env/{{ entry_id }}?slug={{ org }}"

@@ -1,0 +1,37 @@
+# "${" is a reference with no documented escape: https://docs.phase.dev/console/secrets
+# A read fills in "${...}"; one the token cannot resolve comes back as written.
+# Phase stores a new key's name in upper case.
+# Last writer wins: a change made while penv writes can be overwritten.
+Title = "Phase"
+Url = "{{ addr }}"
+Headers = { Authorization = "Bearer {{ token }}" }
+
+[Credential]
+token = "PHASE_API_TOKEN"  # with its type, as the docs send it: "ServiceAccount ..." or "User ..."
+
+[Setting]
+addr = { Env = "PHASE_API_URL", Default = "https://api.phase.dev" }  # self-hosted: https://<host>/service/public
+
+[[Read]]  # project = app id, with server-side encryption on; reads the folder at /
+Request = "GET /v1/secrets/?app_id={{ project }}&env={{ environment }}&path=/&dynamic=true"  # a dynamic secret has no /key: fail rather than drop its keys. No lease is made
+VariablesAt = "/*"
+NameAt = "/key"
+ValueAt = "/value"  # the shared value; a person's own override is a separate field
+Capture = { secret_id = "/id" }
+NextPage = "none"
+
+[[Write]]  # new keys, at /
+OnlyIf = "variable_missing"
+Request = "POST /v1/secrets/?app_id={{ project }}&env={{ environment }}"
+Body = { secrets = [{ key = "{{ name }}", value = "{{ value }}" }] }
+RefuseValuesWith = "${"  # Phase would read it as a reference
+
+[[Write]]  # by id; a rotating secret is refused with 400
+OnlyIf = "variable_exists"
+Request = "PUT /v1/secrets/?app_id={{ project }}&env={{ environment }}"
+Body = { secrets = [{ id = "{{ secret_id }}", value = "{{ value }}" }] }
+RefuseValuesWith = "${"
+
+[[Unset]]
+Request = "DELETE /v1/secrets/?app_id={{ project }}&env={{ environment }}"
+Body = { secrets = ["{{ secret_id }}"] }

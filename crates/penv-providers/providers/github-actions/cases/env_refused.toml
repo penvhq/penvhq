@@ -1,0 +1,9 @@
+Source = "https://docs.github.com/en/rest/using-the-rest-api/troubleshooting-the-rest-api"
+
+[[Exchange]]
+Request = "GET /repos/acme/api/environments/production/secrets?per_page=100"
+Status = 403
+Response = '{"message": "Resource not accessible by personal access token"}'
+
+[Expect]
+Outcome = "denied"

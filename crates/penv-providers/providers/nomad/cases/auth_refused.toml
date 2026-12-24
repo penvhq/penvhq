@@ -1,0 +1,13 @@
+# Nomad answers 403 for a bad token too, in plain text, so nothing tells the two apart.
+Source = "https://github.com/hashicorp/nomad/blob/main/command/agent/http.go"
+
+[Address]
+Org = "prod"
+
+[[Exchange]]
+Request = "GET /v1/var/api/production?namespace=prod"
+Status = 403
+Response = 'Permission denied'
+
+[Expect]
+Outcome = "denied"

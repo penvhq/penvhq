@@ -1,0 +1,37 @@
+# https://developer.atlassian.com/cloud/bitbucket/rest/api-group-pipelines/
+# org = workspace, project = repository slug, environment = deployment environment name, case as Bitbucket has it
+# Not seen: workspace and repository variables, which also reach jobs.
+Title = "Bitbucket Pipelines"
+Url = "https://api.bitbucket.org"
+Headers = { Authorization = "Bearer {{ token }}" }
+
+[Credential]
+token = "BITBUCKET_ACCESS_TOKEN"
+
+[[Read]]  # the environment's uuid
+Request = "GET /2.0/repositories/{{ org }}/{{ project }}/environments"
+Capture = { environment_uuid = "/values/*/uuid" }
+KeepIf = { "/name" = "{{ environment }}" }
+NextPage = "/next"
+
+[[Read]]
+Request = "GET /2.0/repositories/{{ org }}/{{ project }}/deployments_config/environments/{{ environment_uuid }}/variables?pagelen=100"
+VariablesAt = "/values/*"
+NameAt = "/key"
+ValueAt = "/value"
+Capture = { variable_uuid = "/uuid" }
+ValueWithheldIf = { "/secured" = true }
+NextPage = "/next"
+
+[[Write]]  # new keys, secured
+Request = "POST /2.0/repositories/{{ org }}/{{ project }}/deployments_config/environments/{{ environment_uuid }}/variables"
+Body = { key = "{{ name }}", value = "{{ value }}", secured = true }
+OnlyIf = "variable_missing"
+
+[[Write]]  # an unsecured variable becomes secured: the docs do not say what leaving "secured" out does
+Request = "PUT /2.0/repositories/{{ org }}/{{ project }}/deployments_config/environments/{{ environment_uuid }}/variables/{{ variable_uuid }}"
+Body = { key = "{{ name }}", value = "{{ value }}", secured = true }
+OnlyIf = "variable_exists"
+
+[[Unset]]
+Request = "DELETE /2.0/repositories/{{ org }}/{{ project }}/deployments_config/environments/{{ environment_uuid }}/variables/{{ variable_uuid }}"

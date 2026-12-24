@@ -1,0 +1,11 @@
+Title = "Heroku"
+Url = "https://api.heroku.com"
+Headers = { Accept = "application/vnd.heroku+json; version=3", Authorization = "Bearer {{ token }}" }
+
+[Credential]
+token = "HEROKU_API_KEY"
+
+[[Read]]  # Heroku has no environments: one app each, named project-environment
+Request = "GET /apps/{{ project }}-{{ environment }}/config-vars"
+VariablesAt = "/*"
+NextPage = "none"

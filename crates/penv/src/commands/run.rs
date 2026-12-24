@@ -14,6 +14,7 @@ use crate::env::Env;
 use crate::error::{CliError, Exit};
 use crate::files::{ENV_FILE, SCHEMA_FILE, find_schema, on_path, show};
 use crate::output::{Output, Report};
+use crate::reserved::{self, From};
 use crate::ui;
 
 /// Validate, then hand the values to one child process and nothing else. The
@@ -71,12 +72,13 @@ pub fn run(
     let environment = source::environment(environment, process_env, &schema, dir);
     // A provider's value never sets a variable that steers the command. The
     // declared keys are refused here, before anything is fetched or decrypted.
-    let from_provider = schema.org.is_some()
+    let from_provider = schema.is_cloud()
         || process_env
             .get(crate::bundle::KEY_VAR)
             .is_some_and(|v| !v.is_empty());
     if from_provider {
-        crate::reserved::check(
+        reserved::check(
+            From::Penv,
             schema
                 .keys
                 .iter()
@@ -94,7 +96,12 @@ pub fn run(
     )?;
     // Keys the provider holds and the schema does not declare are known only now.
     if let Some(at) = &resolved.cloud {
-        crate::reserved::check(
+        let from = match resolved.vendor {
+            Some(_) => From::Vendor,
+            None => From::Penv,
+        };
+        reserved::check(
+            from,
             fetcher
                 .read_at(at)
                 .iter()
@@ -102,7 +109,8 @@ pub fn run(
         )?;
     }
     if let Some(bundle) = &resolved.bundle {
-        crate::reserved::check(
+        reserved::check(
+            From::Penv,
             resolved
                 .layers
                 .origin
@@ -172,19 +180,25 @@ pub fn run(
 
     let drift = extras(&schema, &values);
     if !drift.is_empty() {
+        let delete = match &resolved.vendor {
+            Some(title) => format!("in {title}"),
+            None => "with penv unset <KEY>".to_string(),
+        };
         ui::warn(&format!(
-            "not listed in {SCHEMA_FILE}: {}. Your command still gets them, hidden in its output. Add them to {SCHEMA_FILE}, or delete them with penv unset <KEY>.",
+            "not listed in {SCHEMA_FILE}: {}. Your command still gets them, hidden in its output. Add them to {SCHEMA_FILE}, or delete them {delete}.",
             drift.join(", ")
         ));
     }
 
     // penv's own credentials reach the child, which may be penv again, and are
-    // masked like any value.
+    // masked like any value. So are the vendor's.
     let credentials: Vec<(String, String)> = CREDENTIAL_VARS
         .iter()
+        .map(|name| name.to_string())
+        .chain(crate::providers::credential_vars(&schema))
         .filter_map(|name| {
-            let value = process_env.get(name).filter(|v| !v.is_empty())?;
-            Some((name.to_string(), value.to_string()))
+            let value = process_env.get(&name).filter(|v| !v.is_empty())?;
+            Some((name, value.to_string()))
         })
         .collect();
     let secrets = if mask {

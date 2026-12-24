@@ -1,0 +1,13 @@
+# An opaque secret holds one value, not keys.
+Source = "https://github.com/scaleway/scaleway-sdk-go/blob/master/api/secret/v1beta1/secret_sdk.go"
+
+[Address]
+Org = "acme"
+
+[[Exchange]]
+Request = "GET /secret-manager/v1beta1/regions/{{ fake.region }}/secrets-by-path/versions/latest_enabled/access?project_id=acme&secret_path=/api&secret_name=production"
+Status = 200
+Response = '{"secret_id": "item-1", "revision": 1, "data": "{{ decoy.DATA }}", "type": "opaque"}'
+
+[Expect]
+Outcome = "invalid_response"

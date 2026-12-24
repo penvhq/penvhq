@@ -1,0 +1,9 @@
+Source = "assumed"  # op documents no exit codes: a bad token and an unknown item look the same
+
+[[Exchange]]
+Run = ["op", "item", "get", "api/production", "--vault", "acme", "--format", "json", "--reveal", "--cache=false"]
+Exit = 1
+Response = ""
+
+[Expect]
+Outcome = "program_failed"

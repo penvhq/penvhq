@@ -1,0 +1,32 @@
+# One documented answer leaves decrypted out, and penv does not guess.
+Source = "https://vercel.com/docs/rest-api/projects/retrieve-the-decrypted-value-of-an-environment-variable-of-a-project-by-id"
+
+[[Exchange]]
+Request = "GET /v9/projects/api?slug=acme"
+Headers = { authorization = "Bearer {{ fake.token }}" }
+Status = 200
+Response = '{"id": "prj_1", "name": "api", "accountId": "team_1"}'
+
+[[Exchange]]
+Request = "GET /v1/env?projectId=prj_1&slug=acme"
+Headers = { authorization = "Bearer {{ fake.token }}" }
+Status = 200
+Response = '{"data": [], "pagination": {"count": 0, "next": null, "prev": null}}'
+
+[[Exchange]]
+Request = "GET /v10/projects/api/env?slug=acme"
+Headers = { authorization = "Bearer {{ fake.token }}" }
+Status = 200
+Response = '''
+{"envs": [
+  {"id": "env_a", "key": "DATABASE_URL", "type": "encrypted", "value": "{{ decoy.CIPHER }}", "target": ["production"], "decrypted": false, "customEnvironmentIds": []}
+], "pagination": {"count": 1, "next": null, "prev": null}, "hiddenProductionEnvCount": 0}'''
+
+[[Exchange]]
+Request = "GET /v1/projects/api/env/env_a?slug=acme"
+Headers = { authorization = "Bearer {{ fake.token }}" }
+Status = 200
+Response = '{"id": "env_a", "key": "DATABASE_URL", "type": "encrypted", "value": "{{ decoy.DATABASE_URL }}", "target": ["production"], "customEnvironmentIds": []}'
+
+[Expect]
+Outcome = "not_found"

@@ -1,0 +1,15 @@
+Source = "assumed"
+Set = ["DATABASE_URL"]
+
+[Address]
+Org = "org-1"
+
+[[Exchange]]
+Request = "PUT /api/v2/context/context_id/environment-variable/DATABASE_URL"
+Body = '{"value": "{{ fake.DATABASE_URL }}"}'
+Status = 403
+Response = '{"message": "{{ fake.DATABASE_URL }}"}'
+
+[Expect]
+Refused = ["DATABASE_URL"]
+Outcome = "denied"

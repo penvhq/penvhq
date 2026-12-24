@@ -14,6 +14,8 @@ use crate::error::{CliError, Exit};
 use crate::files::{read_file, show, write_file};
 use crate::output::{Output, Report};
 use crate::prompt;
+use crate::vendor::Vendor;
+use crate::vendor::write::{Beside, Flags, Item, Order, Verb, Writer, chosen};
 
 /// Write one value. It is read from a pipe or typed with the echo off, and it
 /// is never an argument: arguments land in shell history.
@@ -23,6 +25,7 @@ pub fn set(
     name: &str,
     env_flag: Option<&str>,
     value_flag: Option<&str>,
+    flags: Flags,
     env: &Env,
 ) -> Result<Report, CliError> {
     if value_flag.is_some() {
@@ -33,6 +36,9 @@ pub fn set(
         ));
     }
     check_name(name)?;
+    if let Some(vendor) = chosen(env, "penv set", flags)? {
+        return to_vendor(out, cwd, &vendor, name, Verb::Set, env_flag, flags, env);
+    }
 
     let (schema_path, schema) = super::load_schema(cwd)?;
     if !schema.is_cloud() {
@@ -108,9 +114,13 @@ pub fn unset(
     cwd: &Path,
     name: &str,
     env_flag: Option<&str>,
+    flags: Flags,
     env: &Env,
 ) -> Result<Report, CliError> {
     check_name(name)?;
+    if let Some(vendor) = chosen(env, "penv unset", flags)? {
+        return to_vendor(out, cwd, &vendor, name, Verb::Unset, env_flag, flags, env);
+    }
     let (schema_path, schema) = super::load_schema(cwd)?;
     if !schema.is_cloud() {
         return unset_local(out, &schema_path, &schema, name, env_flag, env);
@@ -137,6 +147,60 @@ pub fn unset(
         json!({ "key": name, "address": at.to_string(), "etag": result.etag }),
         format!("{} {name} from {at}", out.style().green("removed")),
     ))
+}
+
+/// One key of a vendor. Its schema says whether it is a secret.
+#[allow(clippy::too_many_arguments)]
+fn to_vendor(
+    out: &Output,
+    cwd: &Path,
+    vendor: &Vendor,
+    name: &str,
+    verb: Verb,
+    env_flag: Option<&str>,
+    flags: Flags,
+    env: &Env,
+) -> Result<Report, CliError> {
+    let (schema_path, schema) = super::load_schema(cwd)?;
+    let environment = environment(env_flag, env, &schema, &schema_path);
+    if flags.to.is_none() {
+        crate::source::check_environment(&environment)?;
+    }
+    let order = Order {
+        verb,
+        key: Some(name),
+        environment: &environment,
+        flags,
+    };
+    let writer = Writer::open(vendor, &order, &schema, out, env)?;
+    let value = match verb {
+        Verb::Set => Some(writer.value()?),
+        _ => None,
+    };
+    let declared = schema.get(name).cloned();
+    let typed = value.as_deref().unwrap_or_default();
+    let key = declared.clone().unwrap_or_else(|| drafted(name, typed));
+    let item = Item {
+        name: name.to_string(),
+        value,
+        sensitive: key.sensitive,
+    };
+    let mut done = writer.run(out, vec![item], Beside::default())?;
+    done.json.insert("key".into(), json!(name));
+    if verb == Verb::Set {
+        // As for penv.cloud: a key the file never declared gets a block.
+        let added = declared.is_none() && done.wrote;
+        if added {
+            write_file(&schema_path, &append(&read_file(&schema_path)?, &key))?;
+            done.lines.push(format!(
+                "added a {} block for {name} to {}",
+                key.ty,
+                show(&schema_path)
+            ));
+        }
+        done.json.insert("schemaAdded".into(), json!(added));
+    }
+    Ok(Report::new(done.json.into(), done.lines.join("\n")))
 }
 
 /// The file local mode writes for an environment: `.env` for development,

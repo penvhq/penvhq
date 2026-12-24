@@ -1,0 +1,16 @@
+Source = "https://docs.gitlab.com/api/project_level_variables/"
+Set = ["LOG_LEVEL"]
+NotSensitive = ["LOG_LEVEL"]
+
+[Address]
+Project = "7"
+
+[[Exchange]]
+Request = "POST /api/v4/projects/7/variables"
+Headers = { authorization = "Bearer {{ fake.token }}" }
+Body = '{"key": "LOG_LEVEL", "value": "{{ fake.LOG_LEVEL }}", "environment_scope": "production", "masked": false, "raw": true}'
+Status = 201
+Response = '{}'
+
+[Expect]
+Accepted = ["LOG_LEVEL"]

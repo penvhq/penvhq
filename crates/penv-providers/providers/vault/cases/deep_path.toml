@@ -1,0 +1,19 @@
+Source = "https://developer.hashicorp.com/vault/api-docs/secret/kv/kv-v2"
+
+[Address]
+Org = "secret"
+Project = "team/payments/api"
+
+[[Exchange]]
+Request = "GET /v1/secret/data/team/payments/api/production"
+Headers = { x-vault-token = "{{ fake.token }}", x-vault-namespace = "{{ fake.namespace }}" }
+Status = 200
+Response = '''
+{"data": {
+  "data": {"API_KEY": "{{ fake.API_KEY }}", "EMPTY": null, "NESTED": {"a": "{{ decoy.NESTED }}"}},
+  "metadata": {"version": 1}
+}}'''
+
+[Expect]
+Values = ["API_KEY"]
+Unset = ["EMPTY", "NESTED"]

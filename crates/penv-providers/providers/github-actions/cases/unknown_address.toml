@@ -1,0 +1,10 @@
+# GitHub answers 404 for a private repository the token cannot see, too.
+Source = "https://docs.github.com/en/rest/using-the-rest-api/troubleshooting-the-rest-api"
+
+[[Exchange]]
+Request = "GET /repos/acme/api/environments/production/secrets?per_page=100"
+Status = 404
+Response = '{"message": "Not Found"}'
+
+[Expect]
+Outcome = "not_found"

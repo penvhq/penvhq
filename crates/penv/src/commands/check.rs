@@ -59,11 +59,18 @@ pub fn run(
     // CI often checks without a credential: the cloud is read when it can be,
     // and the local files are checked when it cannot.
     let mut notes: Vec<String> = Vec::new();
+    let vendor = crate::providers::vendor_title(&schema);
     let resolved = match source::values(&schema, dir, &environment, env, &mut fetcher) {
         Ok(resolved) => resolved,
-        Err(error) if schema.is_cloud() && !is_validation(&error) => {
+        // A vendor that refused, or has nothing there, is a failed check.
+        Err(error)
+            if schema.is_cloud()
+                && !is_validation(&error)
+                && (vendor.is_none() || error.exit == Exit::NoCredential) =>
+        {
             notes.push(format!(
-                "the cloud was not read ({}), so this checked the local files",
+                "{} was not read ({}), so this checked the local files",
+                vendor.as_deref().unwrap_or("the cloud"),
                 error.message.trim_end_matches('.')
             ));
             let mut local = source::layers(dir, &penv_dotenv::cascade(&environment))?;
@@ -82,6 +89,7 @@ pub fn run(
                 errors,
                 layers: local,
                 redacted,
+                vendor: vendor.clone(),
                 ..Default::default()
             }
         }
@@ -117,10 +125,19 @@ pub fn run(
     violations.retain(|v| !resolved.redacted.contains(&v.key));
     for key in &resolved.redacted {
         if only.is_none_or(|name| name == key) {
-            notes.push(format!(
-                "{key} in {environment} is write-only in penv.cloud: it has a value, withheld from this identity, so it was not validated"
-            ));
+            notes.push(match &vendor {
+                Some(title) => format!(
+                    "{title} has {key} in {environment} and does not give penv the value, so it was not validated"
+                ),
+                None => format!(
+                    "{key} in {environment} is write-only in penv.cloud: it has a value, withheld from this identity, so it was not validated"
+                ),
+            });
         }
+    }
+    if let (Some(title), None, false) = (&vendor, only, fetcher.other_kind.is_empty()) {
+        let names = fetcher.other_kind.join(", ");
+        notes.push(format!("not read from {title}, another kind: {names}"));
     }
     for error in resolved.errors.iter().filter(|e| e.soft) {
         if only.is_none_or(|name| name == error.key) {
@@ -480,9 +497,9 @@ fn rotation(
         return Vec::new();
     }
     let now = penv_cloud::SystemClock.now();
-    let written: Vec<Option<u64>> = match (&schema.org, &schema.project) {
-        (Some(org), Some(project)) => {
-            let at = penv_cloud::api::Address::new(org, project, environment);
+    let written: Vec<Option<u64>> = match schema.address() {
+        Some((org, project)) => {
+            let at = penv_cloud::api::Address::new(&org, &project, environment);
             match fetcher.keys(&at) {
                 Ok(_) if !fetcher.can(penv_cloud::provider::Capability::Audit) => {
                     notes.push(format!(
@@ -506,7 +523,7 @@ fn rotation(
                 }
             }
         }
-        _ => {
+        None => {
             let config = crate::config::Config::load(dir).unwrap_or_default();
             keys.iter()
                 .map(|k| config.rotated(&k.name).and_then(parse_instant))

@@ -1,0 +1,14 @@
+# A plain key is stored as a secret too.
+Source = "https://developer.hashicorp.com/terraform/cloud-docs/api-docs/workspace-variables"
+Set = ["LOG_LEVEL"]
+NotSensitive = ["LOG_LEVEL"]
+
+[[Exchange]]
+Request = "POST /api/v2/workspaces/workspace_id/vars"
+Headers = { authorization = "Bearer {{ fake.token }}", content-type = "application/vnd.api+json" }
+Body = '{"data": {"type": "vars", "attributes": {"key": "LOG_LEVEL", "value": "{{ fake.LOG_LEVEL }}", "category": "env", "sensitive": true}}}'
+Status = 201
+Response = '{"data": {"id": "var-new", "type": "vars"}}'
+
+[Expect]
+Accepted = ["LOG_LEVEL"]

@@ -1,0 +1,11 @@
+# A Secret with no keys has no data field, and penv cannot tell that from a changed answer.
+Source = "assumed"
+
+[[Exchange]]
+Request = "GET /api/v1/namespaces/production/secrets/api"
+Status = 200
+Response = '''
+{"apiVersion": "v1", "kind": "Secret", "type": "Opaque", "metadata": {"name": "api", "namespace": "production"}}'''
+
+[Expect]
+Outcome = "invalid_response"

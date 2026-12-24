@@ -1,0 +1,22 @@
+# One push to Pages. Both stores sit in the same place; only the type differs.
+Source = "https://developers.cloudflare.com/api/resources/pages/subresources/projects/methods/edit/"
+Name = "pages"
+Set = ["DATABASE_URL", "LOG_LEVEL"]
+NotSensitive = ["LOG_LEVEL"]
+
+[[Exchange]]
+Request = "PATCH /client/v4/accounts/acme/pages/projects/api"
+Headers = { authorization = "Bearer {{ fake.token }}" }
+Body = '{"deployment_configs": {"production": {"env_vars": {"DATABASE_URL": {"type": "secret_text", "value": "{{ fake.DATABASE_URL }}"}}}}}'
+Status = 200
+Response = '{"success": true, "result": {}}'
+
+[[Exchange]]
+Request = "PATCH /client/v4/accounts/acme/pages/projects/api"
+Headers = { authorization = "Bearer {{ fake.token }}" }
+Body = '{"deployment_configs": {"production": {"env_vars": {"LOG_LEVEL": {"type": "plain_text", "value": "{{ fake.LOG_LEVEL }}"}}}}}'
+Status = 200
+Response = '{"success": true, "result": {}}'
+
+[Expect]
+Accepted = ["DATABASE_URL", "LOG_LEVEL"]

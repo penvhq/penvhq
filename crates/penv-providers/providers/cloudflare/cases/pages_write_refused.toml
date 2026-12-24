@@ -1,0 +1,13 @@
+Source = "assumed"
+Name = "pages"
+Set = ["DATABASE_URL"]
+
+[[Exchange]]
+Request = "PATCH /client/v4/accounts/acme/pages/projects/api"
+Body = '{"deployment_configs": {"production": {"env_vars": {"DATABASE_URL": {"type": "secret_text", "value": "{{ fake.DATABASE_URL }}"}}}}}'
+Status = 403
+Response = '{"success": false, "errors": [{"message": "{{ fake.DATABASE_URL }}"}]}'
+
+[Expect]
+Refused = ["DATABASE_URL"]
+Outcome = "denied"

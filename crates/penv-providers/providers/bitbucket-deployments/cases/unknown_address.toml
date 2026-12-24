@@ -1,0 +1,9 @@
+Source = "https://developer.atlassian.com/cloud/bitbucket/rest/api-group-pipelines/"
+
+[[Exchange]]
+Request = "GET /2.0/repositories/acme/api/environments"
+Status = 404
+Response = '{"type": "error", "error": {"message": "Repository acme/api not found"}}'
+
+[Expect]
+Outcome = "not_found"

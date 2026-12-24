@@ -145,6 +145,9 @@ pub struct Resolution {
     pub values: Values,
     pub errors: Vec<ResolveError>,
     pub deps: BTreeMap<String, BTreeSet<String>>,
+    /// The process variables behind each key, read through other keys and in
+    /// conditions too: with another environment the value could be another.
+    pub outside: BTreeMap<String, BTreeSet<String>>,
 }
 
 pub fn resolve_full(
@@ -167,6 +170,7 @@ pub fn resolve_full(
         quiet: 0,
         defaulting: 0,
         deps: BTreeMap::new(),
+        read_outside: BTreeMap::new(),
         control: 0,
         nesting: 0,
         too_deep: None,
@@ -179,6 +183,7 @@ pub fn resolve_full(
         values: run.done,
         errors: run.errors,
         deps: run.deps,
+        outside: run.read_outside,
     }
 }
 
@@ -306,6 +311,7 @@ struct Run<'a> {
     /// Inside `fallback`: a missing or null `json()` field reads as empty.
     defaulting: usize,
     deps: BTreeMap<String, BTreeSet<String>>,
+    read_outside: BTreeMap<String, BTreeSet<String>>,
     /// Inside a condition: a key read here decides which value is chosen but is
     /// not copied into it, so it does not taint the result.
     control: usize,
@@ -452,8 +458,21 @@ impl Run<'_> {
         message
     }
 
+    /// Note the process variables that reading `name` brings to the key being computed.
+    fn note_outside(&mut self, name: &str) {
+        let from = match self.raw.contains_key(name) {
+            true => self.read_outside.get(name).cloned().unwrap_or_default(),
+            false if self.outside.contains_key(name) => BTreeSet::from([name.to_string()]),
+            false => return,
+        };
+        if let Some(key) = self.stack.last().filter(|_| !from.is_empty()).cloned() {
+            self.read_outside.entry(key).or_default().extend(from);
+        }
+    }
+
     fn reference(&mut self, name: &str) -> Result<String, String> {
         let found = self.value(name);
+        self.note_outside(name);
         if found.is_none() && self.raw.contains_key(name) {
             return Err(format!("{name} could not be computed"));
         }
@@ -1437,6 +1456,32 @@ mod tests {
             e.iter()
                 .any(|e| e.message.contains("refers back to itself"))
         );
+    }
+
+    #[test]
+    fn a_value_names_each_process_variable_behind_it() {
+        let raw = BTreeMap::from(
+            [
+                ("VIA", Raw::computed("$TOKEN")),
+                ("FAR", Raw::computed("concat(a, $VIA)")),
+                ("DECIDED", Raw::computed("if($TOKEN, a, b)")),
+                ("OWN", Raw::computed("${HOST}-${ABSENT:-none}")),
+                ("HOST", Raw::literal("db.acme.test")),
+            ]
+            .map(|(name, raw)| (name.to_string(), raw)),
+        );
+        let outside = [("TOKEN", "t_FAKE"), ("HOST", "shell_FAKE")];
+        let outside = outside.map(|(name, value)| (name.to_string(), value.to_string()));
+        let out = resolve_full(
+            &raw,
+            &Values::from(outside),
+            "production",
+            &Values::new(),
+            &Policy::default(),
+        );
+        let token = BTreeSet::from(["TOKEN".to_string()]);
+        let behind = ["VIA", "FAR", "DECIDED"].map(|name| (name.to_string(), token.clone()));
+        assert_eq!(out.outside, BTreeMap::from(behind));
     }
 
     #[test]

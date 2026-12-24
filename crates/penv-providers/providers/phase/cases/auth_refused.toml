@@ -1,0 +1,9 @@
+Source = "https://docs.phase.dev/public-api/errors"
+
+[[Exchange]]
+Request = "GET /v1/secrets/?app_id=api&env=production&path=/&dynamic=true"
+Status = 401
+Response = '{"error": "refused"}'
+
+[Expect]
+Outcome = "auth"

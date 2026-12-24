@@ -7,6 +7,12 @@ pub const LOCAL: &str = "penv validates your .env, keeps values out of your agen
 
 pub const CLOUD: &str = "penv keeps secrets out of the files, the repo and the shell history your coding agent reads, and out of the output it captures. It cannot stop a process running as you from looking, so penv.cloud records every value it hands out as a read by the identity that asked for it.";
 
+pub const VENDOR: &str = "penv keeps secrets out of the files, the repo and the shell history your coding agent reads, and out of the output it captures. It cannot stop a process running as you from looking.";
+
 pub fn for_schema(schema: &Schema) -> &'static str {
-    if schema.is_cloud() { CLOUD } else { LOCAL }
+    match crate::providers::vendor_title(schema) {
+        _ if !schema.is_cloud() => LOCAL,
+        Some(_) => VENDOR,
+        None => CLOUD,
+    }
 }

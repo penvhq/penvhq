@@ -1,0 +1,14 @@
+# Someone else added the key after penv read. The documented 409 says only "Duplicate secret found",
+# so penv reports a refused write (invalid_response), not a conflict.
+Source = "https://docs.phase.dev/public-api/errors"
+Set = ["STRIPE_KEY"]
+
+[[Exchange]]
+Request = "POST /v1/secrets/?app_id=api&env=production"
+Body = '{"secrets": [{"key": "STRIPE_KEY", "value": "{{ fake.STRIPE_KEY }}"}]}'
+Status = 409
+Response = '{"error": "Duplicate secret found"}'
+
+[Expect]
+Refused = ["STRIPE_KEY"]
+Outcome = "invalid_response"

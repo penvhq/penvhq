@@ -1,0 +1,20 @@
+Source = "https://docs.doppler.com/reference/secrets-update"
+Existing = ["DATABASE_URL"]
+Set = ["DATABASE_URL", "STRIPE_KEY"]
+
+[[Exchange]]
+Request = "POST /v3/configs/config/secrets"
+Headers = { authorization = "Bearer {{ fake.token }}" }
+Body = '''
+{"project": "api", "config": "production", "secrets": {
+  "DATABASE_URL": "{{ fake.DATABASE_URL }}", "STRIPE_KEY": "{{ fake.STRIPE_KEY }}"
+}}'''
+Status = 200
+Response = '''
+{"secrets": {
+  "DATABASE_URL": {"raw": "{{ fake.DATABASE_URL }}", "computed": "{{ fake.DATABASE_URL }}", "note": ""},
+  "STRIPE_KEY": {"raw": "{{ fake.STRIPE_KEY }}", "computed": "{{ fake.STRIPE_KEY }}", "note": ""}
+}}'''
+
+[Expect]
+Accepted = ["DATABASE_URL", "STRIPE_KEY"]

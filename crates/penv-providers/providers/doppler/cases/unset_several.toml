@@ -1,0 +1,19 @@
+# One request for each name.
+Source = "https://docs.doppler.com/reference/secrets-delete"
+Existing = ["OLD_TOKEN", "OLD_URL"]
+Unset = ["OLD_TOKEN", "OLD_URL"]
+
+[[Exchange]]
+Request = "DELETE /v3/configs/config/secret?project=api&config=production&name=OLD_TOKEN"
+Headers = { authorization = "Bearer {{ fake.token }}" }
+Status = 204
+Response = ""
+
+[[Exchange]]
+Request = "DELETE /v3/configs/config/secret?project=api&config=production&name=OLD_URL"
+Headers = { authorization = "Bearer {{ fake.token }}" }
+Status = 204
+Response = ""
+
+[Expect]
+Accepted = ["OLD_TOKEN", "OLD_URL"]

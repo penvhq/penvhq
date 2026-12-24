@@ -1,0 +1,17 @@
+# 1Password allows two items with one title. penv does not choose.
+Source = "https://www.1password.dev/connect/api-reference/get-vault-items"
+
+[[Exchange]]
+Request = 'GET /v1/vaults?filter=name eq "acme"'
+Status = 200
+Response = '''
+[{"id": "vault-1", "name": "acme"}]'''
+
+[[Exchange]]
+Request = 'GET /v1/vaults/vault-1/items?filter=title eq "api/production"'
+Status = 200
+Response = '''
+[{"id": "item-1", "title": "api/production"}, {"id": "item-2", "title": "api/production"}]'''
+
+[Expect]
+Outcome = "invalid_response"

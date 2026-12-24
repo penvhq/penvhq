@@ -1,0 +1,13 @@
+Source = "https://supabase.com/docs/reference/api/v1-bulk-delete-secrets"
+Existing = ["DATABASE_URL", "OLD_KEY", "OLD_TOKEN"]
+Unset = ["OLD_KEY", "OLD_TOKEN"]
+
+[[Exchange]]
+Request = "DELETE /v1/projects/ref/secrets"
+Headers = { authorization = "Bearer {{ fake.token }}" }
+Body = '["OLD_KEY", "OLD_TOKEN"]'
+Status = 200
+Response = ''
+
+[Expect]
+Accepted = ["OLD_KEY", "OLD_TOKEN"]

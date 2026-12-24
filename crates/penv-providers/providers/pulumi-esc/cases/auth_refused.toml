@@ -1,0 +1,12 @@
+Source = "https://www.pulumi.com/docs/reference/cloud-rest-api/"
+
+[Address]
+Org = "acme"
+
+[[Exchange]]
+Request = "POST /api/esc/environments/acme/api/production/open"
+Status = 401
+Response = '{"code": 401, "message": "Unauthorized"}'
+
+[Expect]
+Outcome = "auth"

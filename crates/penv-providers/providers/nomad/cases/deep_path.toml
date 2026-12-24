@@ -1,0 +1,14 @@
+Source = "https://developer.hashicorp.com/nomad/api-docs/variables/variables"
+
+[Address]
+Org = "prod"
+Project = "team/payments/api"
+
+[[Exchange]]
+Request = "GET /v1/var/team/payments/api/production?namespace=prod"
+Headers = { x-nomad-token = "{{ fake.token }}" }
+Status = 200
+Response = '{"Path": "team/payments/api/production", "ModifyIndex": 1457, "Items": {"API_KEY": "{{ fake.API_KEY }}"}}'
+
+[Expect]
+Values = ["API_KEY"]
