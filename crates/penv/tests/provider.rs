@@ -204,6 +204,16 @@ impl Fake {
 
 // --- the real binary ------------------------------------------------------------------
 
+/// The refusal the binary gives here. With no login keychain in `HOME`, macOS
+/// cannot say whether an approval is there; Linux has no store to ask.
+fn not_allowed(code: &'static str) -> &'static str {
+    if cfg!(target_os = "macos") {
+        "keychain"
+    } else {
+        code
+    }
+}
+
 #[test]
 fn ls_and_show_say_what_each_provider_needs() {
     let place = Place::new("doppler:api");
@@ -223,7 +233,7 @@ fn ls_and_show_say_what_each_provider_needs() {
     exits(&out, 0, &["@penv=doppler:", "DOPPLER_TOKEN"]);
     assert_eq!(json(&out)["ready"], true);
     let out = place.run(&[], &["provider", "show", "onepassword-cli", "--json"]);
-    exits(&out, 0, &["program_not_allowed"]);
+    exits(&out, 0, &[not_allowed("program_not_allowed")]);
     assert_eq!(json(&out)["ready"], false);
     let out = place.run(&[], &["provider", "show", "nobody"]);
     exits(&out, 1, &["unknown_provider"]);
@@ -347,13 +357,16 @@ fn a_ci_job_pins_the_program_and_every_run_checks_it() {
             assert!(!said(&out).contains("it-ran"));
         };
         // Only in CI, and never for an agent there.
-        refused(&[token, pinned], "program_not_allowed");
-        refused(&[token, ("CI", "false"), pinned], "program_not_allowed");
+        refused(&[token, pinned], not_allowed("program_not_allowed"));
+        refused(
+            &[token, ("CI", "false"), pinned],
+            not_allowed("program_not_allowed"),
+        );
         refused(
             &[token, ci, pinned, ("CLAUDECODE", "1")],
-            "program_not_allowed",
+            not_allowed("program_not_allowed"),
         );
-        refused(&[token, ci], "program_not_allowed");
+        refused(&[token, ci], not_allowed("program_not_allowed"));
         refused(
             &[token, ci, ("PENV_PROGRAM_SHA256", &other)],
             "program_changed",
@@ -386,7 +399,7 @@ fn a_repository_neither_allows_nor_supplies_a_program() {
     }
     let env = [("CI", "true"), ("OP_SERVICE_ACCOUNT_TOKEN", "tokenFAKE")];
     let out = place.reads(&env);
-    exits(&out, 3, &["program_not_allowed"]);
+    exits(&out, 3, &[not_allowed("program_not_allowed")]);
     assert!(!said(&out).contains("it-ran"));
     for file in [
         ".env",
@@ -427,9 +440,13 @@ fn a_definition_in_the_repository_is_never_loaded() {
     exits(&out, 1, &["unknown_provider"]);
     // One planted where penv keeps its copies has no digest.
     private(&place.at("home/.config/penv/providers/acme-vault"));
-    exits(&place.reads(&env), 3, &["provider_not_allowed"]);
+    exits(
+        &place.reads(&env),
+        3,
+        &[not_allowed("provider_not_allowed")],
+    );
     let out = place.run(&env, &["provider", "ls"]);
-    exits(&out, 0, &["provider_not_allowed"]);
+    exits(&out, 0, &[not_allowed("provider_not_allowed")]);
     assert!(fake.requests().is_empty());
 }
 
