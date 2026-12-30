@@ -99,6 +99,81 @@ if ("issues" in checked && checked.issues) {
     else
       fail "ts: build"
     fi
+    # A masked body is the body as written, except for the characters of a secret.
+    # Written past console, whose masking would hide what a failing case holds.
+    main='import "./env";
+const raw = String.raw;
+const m = (form: string) => form.slice(0, 2) + "*".repeat(form.length - 2);
+const inner = (text: string) => JSON.stringify(text).slice(1, -1);
+const key = process.env.STRIPE_SECRET_KEY ?? "";
+const url = process.env.DATABASE_URL ?? "";
+const note = process.env.SUPPORT_NOTE ?? "";
+const base64 = Buffer.from(key).toString("base64");
+const units = [...key].map((c) => raw`\u` + c.charCodeAt(0).toString(16).padStart(4, "0"));
+const same: [string, string][] = [
+  ["big integer", raw`{"id":12345678901234567890}`],
+  ["number spelling", raw`[1.0,1e3,1E+3,-0,1e400,0.10]`],
+  ["duplicate keys", raw`{"a":1,"a":"two","a":3}`],
+  ["integer-like key order", raw`{"b":1,"2":2,"1":3}`],
+  ["spacing", " {\r\n\t\"a\" : [ 1 , \"b\" ] ,\n  \"c\"\n:\t{ }\n}\n\n"],
+  ["escapes", raw`{"\u00e9":"caf\u00e9 \u00E9 \/ \n \b \ud83d\ude00 \" \\","/":"é/"}`],
+  ["__proto__ key", raw`{"__proto__":{"a":1},"b":2}`],
+  ["bare values", " \"text\" "],
+  ["empty strings", raw`["","\\","\"",{"":""}]`],
+  ["text body", "id 12345678901234567890, \"quoted\" \\u00e9\n"],
+  ["empty body", ""],
+  ["secret as a key", `{"${key}":1,"${key}" : 2}`],
+];
+const cases: [string, string, string][] = [
+  ...same.map(([name, body]): [string, string, string] => [name, body, body]),
+  ["plain", `{"a":"${key}"}`, `{"a":"${m(key)}"}`],
+  ["bare secret", `"${key}"`, `"${m(key)}"`],
+  ["url", `{"a":"${url}"}`, `{"a":"${m(url)}"}`],
+  ["escaped slashes", `["${url.replaceAll("/", raw`\/`)}"]`, `["${m(url)}"]`],
+  ["URL-encoded", `["/x?u=${encodeURIComponent(url)}&v=1"]`, `["/x?u=${m(encodeURIComponent(url))}&v=1"]`],
+  ["base64", `["Basic ${base64} end"]`, `["Basic ${m(base64)} end"]`],
+  ["quote and backslash", `["${inner(note)}"]`, `["${m(note)}"]`],
+  ["JSON-escaped", `["${inner(inner(note))}"]`, `["${m(inner(note))}"]`],
+  ["unicode escapes", `["${units.join("")}"]`, `["${units.slice(0, 2).join("")}${"*".repeat(key.length - 2)}"]`],
+  ["uppercase unicode escape", `["${key.replace("_", raw`\u005F`)}"]`, `["${m(key)}"]`],
+  ["nested", `[[{"a":[{"b":"${key}"}, 1.0]}]]`, `[[{"a":[{"b":"${m(key)}"}, 1.0]}]]`],
+  ["both duplicate keys", `{"a":"${key}","a":"${key}"}`, `{"a":"${m(key)}","a":"${m(key)}"}`],
+  ["beside a big integer", `{"id":12345678901234567890, "a":"${key}"}`, `{"id":12345678901234567890, "a":"${m(key)}"}`],
+  ["after a quote", raw`["\"${key}\"",1.0]`, raw`["\"${m(key)}\"",1.0]`],
+  ["after a backslash", raw`["\\${key}\\","\\"]`, raw`["\\${m(key)}\\","\\"]`],
+  ["rest of the string", raw`{"\u00e9":"\u00e9\/ ${key} \ud83d\ude00\n${key}\t\/","n":1e400}`, raw`{"\u00e9":"\u00e9\/ ${m(key)} \ud83d\ude00\n${m(key)}\t\/","n":1e400}`],
+  ["long string", `["${raw`\"`.repeat(1e6)}${key}"]`, `["${raw`\"`.repeat(1e6)}${m(key)}"]`],
+  ["secret in a text body", `id 1.0 ${key}\n`, `id 1.0 ${m(key)}\n`],
+];
+const say = (line: string) => process.stdout.write(line + "\n");
+const show = (text: string) => (text.length > 400 ? `${text.slice(0, 60)}...${text.slice(-60)}` : text);
+const expect = (name: string, got: string, want: string) => {
+  if (got !== want) say(`case "${name}"\n    got:  ${show(got)}\n    want: ${show(want)}`);
+};
+const run = async () => {
+  for (const [name, body, want] of cases) {
+    try {
+      expect(name, await new Response(body).text(), want);
+    } catch (e) {
+      say(`case "${name}" threw ${String(e)}`);
+    }
+  }
+  const json = Response.json({ a: [key, 1], b: "\u00e9\n" }, { status: 201 });
+  expect("Response.json", await json.text(), JSON.stringify({ a: [m(key), 1], b: "\u00e9\n" }));
+  expect("Response.json init", `${json.status} ${json.headers.get("content-type")}`, "201 application/json");
+  const off = new Response(`{"a":"${key}","n":1.0}`, { headers: { "x-penv-mask": "off" } });
+  expect("x-penv-mask: off", await off.text(), `{"a":"${key}","n":1.0}`);
+  expect("x-penv-mask is not sent", String(off.headers.get("x-penv-mask")), "null");
+  say(`ran ${cases.length + 4} cases`);
+};
+void run();'
+    if ts "$WORK/ts-bodies" "$SNAP/ts.env.ts" "$main"; then
+      # The quote and backslash give this one value a JSON-escaped form of its own.
+      out=$(env "${GOOD[@]}" 'SUPPORT_NOTE=ab"cd\ef_COMPILE' node "$WORK/ts-bodies/out/main.js" 2>&1 || true)
+      case "$out" in "ran "*" cases") echo "ok   ts bodies" ;; *) fail "ts bodies" "$out" ;; esac
+    else
+      fail "ts bodies: build"
+    fi
     for fixture in "${EXTRA[@]}"; do
       main='import { env, envSchema } from "./env";
 const checked = envSchema["~standard"].validate(process.env);
