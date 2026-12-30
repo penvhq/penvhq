@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.3.1
 
 ### Fixed
 - **`env.ts` for TypeScript no longer rewrites the JSON bodies it masks.** A masked `Response` now sends the body exactly as your code wrote it, except for the characters of a secret. Before, every JSON string body was parsed and written again, so `12345678901234567890` became `12345678901234567000`, `1e400` became `null`, `1.0` became `1`, duplicate keys were dropped, and key order, spacing and escapes could change. After upgrading, run `penv gen ts` again to get the fix.
