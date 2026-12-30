@@ -65,16 +65,39 @@ const inlined = (literal: () => string | undefined, name: string): string | unde
     for (const f of forms) if (out.includes(f)) out = out.split(f).join(f.slice(0, 2) + "*".repeat(f.length - 2));
     return out;
   };
-  const maskJson = (v: unknown): unknown =>
-    typeof v === "string" ? mask(v) : Array.isArray(v) ? v.map(maskJson) : v && typeof v === "object"
-      ? Object.fromEntries(Object.entries(v).map(([k, x]) => [k, maskJson(x)])) : v;
-  // A JSON body is masked inside its string values, so it stays valid JSON.
+  // One JSON string value: only the masked characters change, every other escape stays as written.
+  const maskString = (raw: string) => {
+    const decoded = raw.includes("\\") ? (JSON.parse(`"${raw}"`) as string) : raw;
+    const masked = mask(decoded);
+    if (masked === decoded) return raw;
+    let i = 0;
+    return raw.replace(/\\u[0-9a-f]{4}|\\?[^]/gi, (unit) => (masked[i] === decoded[i++] ? unit : "*"));
+  };
+  // A JSON body is masked inside its string values; keys, numbers and spacing are copied as written.
   const maskBody = (text: string) => {
     try {
-      return JSON.stringify(maskJson(JSON.parse(text)));
+      JSON.parse(text);
     } catch {
       return mask(text);
     }
+    let out = "";
+    let copied = 0;
+    for (let open = text.indexOf('"'); open >= 0; ) {
+      let close = open;
+      let slashes = 0;
+      do {
+        close = text.indexOf('"', close + 1);
+        for (slashes = 0; text[close - 1 - slashes] === "\\"; ) slashes++;
+      } while (slashes % 2 === 1);
+      let next = close + 1;
+      while (/\s/.test(text.charAt(next))) next++;
+      if (text[next] !== ":") {
+        out += text.slice(copied, open + 1) + maskString(text.slice(open + 1, close));
+        copied = close;
+      }
+      open = text.indexOf('"', next);
+    }
+    return out + text.slice(copied);
   };
   const maskArg = (a: unknown): unknown => {
     if (typeof a === "string") return mask(a);
