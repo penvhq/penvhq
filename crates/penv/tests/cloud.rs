@@ -2445,6 +2445,41 @@ fn projects(mock: &Mock) {
 
 const PUT_OK: &str = r#"{ "written": 1, "unchanged": 0, "pruned": 0, "etag": "\"abc\"" }"#;
 
+fn listing_refused(mock: &Mock) {
+    mock.on(
+        "GET",
+        "/api/v1/orgs/acme/projects",
+        403,
+        r#"{ "error": "forbidden" }"#,
+    );
+}
+
+#[test]
+fn push_with_a_token_that_cannot_list_projects_leaves_it_to_the_put() {
+    let mock = Mock::new();
+    listing_refused(&mock);
+    mock.on("PUT", ENVS, 200, PUT_OK);
+    let workspace = hosts_workspace();
+    let output = workspace.run(&mock, &["--json", "push"]);
+    assert_eq!(output.status.code(), Some(0), "{}", stderr(&output));
+    let puts = mock.hits("PUT", ENVS);
+    assert_eq!(puts.len(), 1);
+    assert_eq!(puts[0].header("authorization"), Some("Bearer pck_FAKE"));
+    assert_eq!(puts[0].json()["prune"], false);
+}
+
+#[test]
+fn push_refused_by_the_put_still_says_environment_refused() {
+    let mock = Mock::new();
+    listing_refused(&mock);
+    mock.on("PUT", ENVS, 403, r#"{ "error": "forbidden" }"#);
+    let workspace = hosts_workspace();
+    let output = workspace.run(&mock, &["--json", "push"]);
+    assert_eq!(output.status.code(), Some(6), "{}", stderr(&output));
+    assert_eq!(json_of(&stderr(&output))["error"], "environment_refused");
+    assert_eq!(mock.hits("PUT", ENVS).len(), 1);
+}
+
 #[test]
 fn push_sends_hosts_in_the_key_schema() {
     let mock = Mock::new();
