@@ -216,10 +216,12 @@ pub fn run(
 /// The envs route writes into an environment and never creates one, so a name
 /// the project does not have is refused here with the names it does have.
 fn ensure_environment(cloud: &Cloud, bearer: &Bearer, at: &Address) -> Result<(), CliError> {
-    let projects = cloud
-        .api
-        .projects(bearer, &at.org)
-        .map_err(|e| refuse(e, Some(at)))?;
+    let projects = match cloud.api.projects(bearer, &at.org) {
+        Ok(projects) => projects,
+        // CI and server tokens may not list projects; the PUT decides.
+        Err(e) if e.status() == Some(403) => return Ok(()),
+        Err(e) => return Err(refuse(e, Some(at))),
+    };
     // A project the listing lacks is left to the PUT's own 404.
     let Some(project) = projects
         .iter()

@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.3.2
+
+### Fixed
+- **`penv push` works with a CI or server token that has the Secrets Writer role.** Before, it failed with `environment_refused` because it listed the workspace's projects first, which those tokens cannot do.
+
 ## 1.3.1
 
 ### Fixed
